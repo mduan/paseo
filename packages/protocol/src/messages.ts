@@ -4373,6 +4373,7 @@ export const WorkspacePullRequestPayloadSchema = z.object({
   repoOwner: z.string().optional(),
   repoName: z.string().optional(),
   github: z.unknown().optional(),
+  forgeSpecific: z.unknown().optional(),
 });
 
 export const WorkspacePullRequestSummarySchema = WorkspacePullRequestPayloadSchema.pick({

@@ -3,12 +3,13 @@ import type { LinearIssue } from "@getpaseo/protocol/messages";
 /* oxlint-disable typescript/consistent-type-definitions -- AGENTS.md requires type aliases. */
 import { normalizeForge, type Forge } from "@/git/forge";
 import type { PresentableCheck } from "@/git/check-presentation";
+import { deriveMergeCapability } from "@/git/merge-capability";
 
 export type PrHint = {
   linearIssues?: LinearIssue[];
   url: string;
   number: number;
-  state: "open" | "merged" | "closed" | "draft";
+  state: "open" | "queued" | "merged" | "closed" | "draft";
   /** Forge backing this change request, so badges render the right brand mark. */
   forge: Forge;
   checks?: PrHintCheck[];
@@ -31,6 +32,7 @@ interface PrStatusLike {
   checksStatus?: string;
   reviewDecision?: string | null;
   forge?: string;
+  forgeSpecific?: unknown;
 }
 
 export function selectPrHintFromStatus(
@@ -49,6 +51,8 @@ export function selectPrHintFromStatus(
   let state: PrHint["state"];
   if (status.isMerged || status.state === "merged") state = "merged";
   else if (status.state === "open" && status.isDraft) state = "draft";
+  else if (status.state === "open" && deriveMergeCapability(status.forgeSpecific)?.inMergeQueue)
+    state = "queued";
   else if (status.state === "open") state = "open";
   else state = "closed";
 

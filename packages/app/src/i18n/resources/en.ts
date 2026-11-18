@@ -1159,6 +1159,7 @@ export const en = {
           merged: "Merged",
           closed: "Closed",
           open: "Open",
+          queued: "Queued",
         },
         activity: {
           commented: "Commented",

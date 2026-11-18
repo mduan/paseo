@@ -30,6 +30,7 @@ function deriveGiteaMergeCapability(gitea: GiteaMergeFacts): MergeCapability {
     autoMergeEnabled: false,
     canDisableAutoMerge: false,
     mergeBlockedByQueue: false,
+    inMergeQueue: false,
     allowedMethods: GITEA_MERGE_METHODS,
     preferredMethod: null,
   };

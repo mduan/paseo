@@ -1164,6 +1164,7 @@ export const ja: TranslationResources = {
           merged: "マージ済み",
           closed: "クローズ済み",
           open: "オープン",
+          queued: "キュー待ち",
         },
         activity: {
           commented: "コメント済み",

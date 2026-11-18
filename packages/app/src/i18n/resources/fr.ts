@@ -1184,6 +1184,7 @@ export const fr: TranslationResources = {
           merged: "Fusionné",
           closed: "Fermé",
           open: "Ouvrir",
+          queued: "En file d’attente",
         },
         activity: {
           commented: "Commenté",
