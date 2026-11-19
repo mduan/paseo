@@ -323,6 +323,13 @@ export const ar: TranslationResources = {
       mainAgents: "الوكلاء الرئيسيون",
       subagents: "الوكلاء الفرعيون",
 
+      pullRequestState: "حالة طلب الدمج",
+      allPullRequestStates: "كل حالات طلبات الدمج",
+      noPullRequestStates: "لا حالات لطلبات الدمج",
+      hasPullRequest: "لديه طلب دمج",
+      noPullRequest: "بلا طلب دمج",
+      statePullRequests: "طلبات الدمج: {{state}}",
+
       title: "عوامل التصفية",
       hosts: "المضيفون",
       projects: "المشاريع",

@@ -1,4 +1,8 @@
-import { parsePullRequestNumber } from "@getpaseo/protocol/pull-request";
+import {
+  derivePullRequestState,
+  parsePullRequestNumber,
+  type PullRequestState,
+} from "@getpaseo/protocol/pull-request";
 import type { LinearIssue } from "@getpaseo/protocol/messages";
 /* oxlint-disable typescript/consistent-type-definitions -- AGENTS.md requires type aliases. */
 import { normalizeForge, type Forge } from "@/git/forge";
@@ -9,7 +13,7 @@ export type PrHint = {
   linearIssues?: LinearIssue[];
   url: string;
   number: number;
-  state: "open" | "queued" | "merged" | "closed" | "draft";
+  state: PullRequestState;
   /** Forge backing this change request, so badges render the right brand mark. */
   forge: Forge;
   checks?: PrHintCheck[];
@@ -33,6 +37,8 @@ interface PrStatusLike {
   reviewDecision?: string | null;
   forge?: string;
   forgeSpecific?: unknown;
+  /** History summaries carry the queue flag directly instead of forge facts. */
+  isInMergeQueue?: boolean;
 }
 
 export function selectPrHintFromStatus(
@@ -48,13 +54,11 @@ export function selectPrHintFromStatus(
     return null;
   }
 
-  let state: PrHint["state"];
-  if (status.isMerged || status.state === "merged") state = "merged";
-  else if (status.state === "open" && status.isDraft) state = "draft";
-  else if (status.state === "open" && deriveMergeCapability(status.forgeSpecific)?.inMergeQueue)
-    state = "queued";
-  else if (status.state === "open") state = "open";
-  else state = "closed";
+  const state = derivePullRequestState({
+    ...status,
+    isInMergeQueue:
+      status.isInMergeQueue || deriveMergeCapability(status.forgeSpecific)?.inMergeQueue,
+  });
 
   return {
     linearIssues: status.linearIssues,

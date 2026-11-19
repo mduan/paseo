@@ -324,6 +324,13 @@ export const ko: TranslationResources = {
       mainAgents: "메인 에이전트",
       subagents: "하위 에이전트",
 
+      pullRequestState: "PR 상태",
+      allPullRequestStates: "모든 PR 상태",
+      noPullRequestStates: "PR 상태 없음",
+      hasPullRequest: "풀 리퀘스트 있음",
+      noPullRequest: "풀 리퀘스트 없음",
+      statePullRequests: "{{state}} PR",
+
       title: "필터",
       hosts: "호스트",
       projects: "프로젝트",

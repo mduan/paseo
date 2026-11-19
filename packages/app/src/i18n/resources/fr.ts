@@ -330,6 +330,13 @@ export const fr: TranslationResources = {
       mainAgents: "Agents principaux",
       subagents: "Sous-agents",
 
+      pullRequestState: "État de la PR",
+      allPullRequestStates: "Tous les états de PR",
+      noPullRequestStates: "Aucun état de PR",
+      hasPullRequest: "Avec pull request",
+      noPullRequest: "Sans pull request",
+      statePullRequests: "PR : {{state}}",
+
       title: "Filtres",
       hosts: "Hôtes",
       projects: "Projets",

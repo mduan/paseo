@@ -323,6 +323,13 @@ export const zhCN: TranslationResources = {
       mainAgents: "主代理",
       subagents: "子代理",
 
+      pullRequestState: "PR 状态",
+      allPullRequestStates: "所有 PR 状态",
+      noPullRequestStates: "无 PR 状态",
+      hasPullRequest: "有拉取请求",
+      noPullRequest: "无拉取请求",
+      statePullRequests: "{{state}} PR",
+
       title: "筛选",
       hosts: "主机",
       projects: "项目",

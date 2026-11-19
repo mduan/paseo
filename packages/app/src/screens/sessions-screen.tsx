@@ -91,7 +91,11 @@ function useFilteredAgentHistory({
   ...options
 }: Parameters<typeof useAgentHistory>[0] & { filters: HistoryFilters }) {
   // Keep fetching options and capabilities so an empty selection can be changed back to all.
-  const history = useAgentHistory({ ...options, serverIds: filters.hosts ?? [] });
+  const history = useAgentHistory({
+    ...options,
+    serverIds: filters.hosts ?? [],
+    pullRequestStates: filters.pullRequestStates ?? undefined,
+  });
   const matchesNothing =
     filters.hosts === null ||
     (history.isFilterSupported &&
@@ -99,7 +103,8 @@ function useFilteredAgentHistory({
         filters.providers === null ||
         filters.models === null ||
         filters.status === HistoryStatus.None ||
-        (history.isAgentTypeFilterSupported && filters.agentType === HistoryAgentType.None)));
+        (history.isAgentTypeFilterSupported && filters.agentType === HistoryAgentType.None) ||
+        (history.isPullRequestStateFilterSupported && filters.pullRequestStates === null)));
   if (!matchesNothing) return history;
   return {
     ...history,
@@ -185,6 +190,7 @@ function SessionsScreenContent() {
     isSearchPaused,
     isFilterSupported,
     isAgentTypeFilterSupported,
+    isPullRequestStateFilterSupported,
     filterOptions,
     isSearchTruncated,
     hostErrors,
@@ -258,6 +264,7 @@ function SessionsScreenContent() {
       options={filterOptions}
       supported={isFilterSupported}
       agentTypeSupported={isAgentTypeFilterSupported}
+      pullRequestStateSupported={isPullRequestStateFilterSupported}
       onChange={setFilters}
     />
   );

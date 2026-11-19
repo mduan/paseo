@@ -46,6 +46,7 @@ export interface AgentHistoryResult {
   isSearchPaused: boolean;
   isFilterSupported: boolean;
   isAgentTypeFilterSupported: boolean;
+  isPullRequestStateFilterSupported: boolean;
   filterOptions: AgentHistoryFilterOptions;
   /** More sessions matched than the ranked page holds. Narrow the query. */
   isSearchTruncated: boolean;
@@ -99,12 +100,14 @@ export async function fetchAgentHistoryPage(input: {
   search?: string;
   searchOptions?: SearchOptions;
   filter?: FetchAgentHistoryOptions["filter"];
+  pullRequestStates?: FetchAgentHistoryOptions["pullRequestStates"];
   includeFilterOptions?: boolean;
 }): Promise<AgentHistoryPage> {
   const payload = await input.client.fetchAgentHistory({
     ...(input.search ? { search: input.search } : {}),
     ...(input.searchOptions ? { searchOptions: input.searchOptions } : {}),
     ...(input.filter ? { filter: input.filter } : {}),
+    ...(input.pullRequestStates?.length ? { pullRequestStates: input.pullRequestStates } : {}),
     ...(input.includeFilterOptions ? { includeFilterOptions: true } : {}),
     sort: AGENT_HISTORY_SORT,
     page: input.cursor
@@ -209,6 +212,7 @@ export async function fetchAgentHistoryBatch(input: {
   search?: string;
   searchOptions?: SearchOptions;
   filter?: FetchAgentHistoryOptions["filter"];
+  pullRequestStates?: FetchAgentHistoryOptions["pullRequestStates"];
   includeFilterOptions?: boolean;
 }): Promise<AgentHistoryBatchPage> {
   const cursorByServerId = input.cursorByServerId ?? {};
@@ -224,6 +228,7 @@ export async function fetchAgentHistoryBatch(input: {
         serverId: host.serverId,
         cursor: cursorByServerId[host.serverId] ?? null,
         filter: input.filter,
+        pullRequestStates: input.pullRequestStates,
         includeFilterOptions: input.includeFilterOptions && !input.cursorByServerId,
         ...(input.search ? { search: input.search } : {}),
         ...(input.searchOptions ? { searchOptions: input.searchOptions } : {}),
@@ -276,6 +281,7 @@ export function useAgentHistory(options: {
   search?: string;
   searchOptions?: SearchOptions;
   filter?: FetchAgentHistoryOptions["filter"];
+  pullRequestStates?: FetchAgentHistoryOptions["pullRequestStates"];
 }): AgentHistoryResult {
   const { t } = useTranslation();
   const daemons = useHosts();
@@ -422,6 +428,18 @@ export function useAgentHistory(options: {
       [targetServerIds],
     ),
   );
+  // COMPAT(agentHistoryPullRequestStateFilter): added in v0.11.0-fork.55, remove gate after 2027-05-18.
+  const isPullRequestStateFilterSupported = useSessionStore(
+    useCallback(
+      (state) =>
+        targetServerIds.length > 0 &&
+        targetServerIds.every(
+          (id) =>
+            state.sessions[id]?.serverInfo?.features?.agentHistoryPullRequestStateFilter === true,
+        ),
+      [targetServerIds],
+    ),
+  );
   // COMPAT(agentHistorySearchOptions): added in v0.11.0-fork.19, remove gate after 2027-04-15.
   const isSearchOptionsSupported = useSessionStore(
     useCallback(
@@ -442,6 +460,8 @@ export function useAgentHistory(options: {
       isSubagent: isAgentTypeFilterSupported ? options.filter.isSubagent : undefined,
     };
   }, [isFilterSupported, isAgentTypeFilterSupported, options.filter]);
+  const pullRequestStates =
+    isFilterSupported && isPullRequestStateFilterSupported ? options.pullRequestStates : undefined;
   const search = useMemo(() => {
     const trimmed = options.searchOptions?.regex
       ? (options.search ?? "")
@@ -457,9 +477,18 @@ export function useAgentHistory(options: {
       options.searchOptions,
       canSearch,
       filter,
+      pullRequestStates,
       isFilterSupported,
     ],
-    [search, options.searchOptions, canSearch, filter, isFilterSupported, targetServerIds],
+    [
+      search,
+      options.searchOptions,
+      canSearch,
+      filter,
+      pullRequestStates,
+      isFilterSupported,
+      targetServerIds,
+    ],
   );
   const serverLabelById = useMemo(
     () => new Map(daemons.map((daemon) => [daemon.serverId, daemon.label])),
@@ -487,6 +516,7 @@ export function useAgentHistory(options: {
         hosts: targetHosts,
         cursorByServerId: pageParam,
         filter,
+        pullRequestStates,
         includeFilterOptions: isFilterSupported,
         ...(search ? { search } : {}),
         ...(hasSearchOptions ? { searchOptions: options.searchOptions } : {}),
@@ -589,6 +619,7 @@ export function useAgentHistory(options: {
     isSearchPaused: !enabled || !canSearch,
     isFilterSupported,
     isAgentTypeFilterSupported,
+    isPullRequestStateFilterSupported,
     filterOptions,
     isSearchTruncated,
     hostErrors,

@@ -15,6 +15,15 @@ export enum HistoryAgentType {
   Subagent = "subagent",
 }
 
+export enum HistoryPullRequestState {
+  Draft = "draft",
+  Open = "open",
+  Queued = "queued",
+  Merged = "merged",
+  Closed = "closed",
+  None = "none",
+}
+
 export enum HistoryField {
   Subagent = "subagent",
   Project = "project",
@@ -58,6 +67,7 @@ const HistoryFiltersSchema = z.object({
   providers: z.array(z.string()).nullable().catch([]),
   models: AgentHistoryFilterOptionsSchema.shape.models.nullable().catch([]),
   status: z.enum(HistoryStatus).catch(HistoryStatus.All),
+  pullRequestStates: z.array(z.enum(HistoryPullRequestState)).nullable().catch([]),
 });
 
 export type HistoryFields = z.infer<typeof HistoryFieldsSchema>;

@@ -2,6 +2,28 @@ import { getForgeDefinitionOrNeutral } from "./forge-manifest.js";
 import type { TextSearch } from "./search/query.js";
 import type { MatchRange } from "./search/text-match.js";
 
+export const PULL_REQUEST_STATES = ["draft", "open", "queued", "merged", "closed"] as const;
+export type PullRequestState = (typeof PULL_REQUEST_STATES)[number];
+
+/** The single state a pull-request badge or filter shows, shared by app and daemon. */
+export function derivePullRequestState({
+  state,
+  isMerged,
+  isDraft,
+  isInMergeQueue,
+}: {
+  state: string;
+  isMerged: boolean;
+  isDraft?: boolean;
+  isInMergeQueue?: boolean;
+}): PullRequestState {
+  if (isMerged || state === "merged") return "merged";
+  if (state !== "open") return "closed";
+  if (isDraft) return "draft";
+  if (isInMergeQueue) return "queued";
+  return "open";
+}
+
 export function parsePullRequestNumber(url: string): number | null {
   try {
     const pathname = new URL(url).pathname;

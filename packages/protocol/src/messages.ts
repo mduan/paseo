@@ -21,6 +21,7 @@ import { z } from "zod";
 import { ConnectionHistorySchema, ConnectionTransport, DeviceKind } from "./connection-history.js";
 import { TerminalActivitySchema } from "./terminal-activity.js";
 import { CLIENT_CAPS } from "./client-capabilities.js";
+import { PULL_REQUEST_STATES } from "./pull-request.js";
 import { AGENT_LIFECYCLE_STATUSES } from "./agent-lifecycle.js";
 import { MAX_EXPLICIT_AGENT_TITLE_CHARS } from "./agent-title-limits.js";
 import { AgentProviderSchema } from "./provider-manifest.js";
@@ -1492,11 +1493,17 @@ export const ProjectListRequestMessageSchema = z.object({
   sync: DirectorySyncRequestSchema.optional(),
 });
 
+// "none" matches sessions whose workspace has no pull request.
+export const AgentHistoryPullRequestStateSchema = z.enum([...PULL_REQUEST_STATES, "none"]);
+export type AgentHistoryPullRequestState = z.infer<typeof AgentHistoryPullRequestStateSchema>;
+
 export const FetchAgentHistoryRequestMessageSchema = z.object({
   type: z.literal("fetch_agent_history_request"),
   requestId: z.string(),
   includeFilterOptions: z.boolean().optional(),
   filter: AgentDirectoryFilterSchema.optional(),
+  // COMPAT(agentHistoryPullRequestStateFilter): added in v0.11.0-fork.55, remove optional after 2027-05-18.
+  pullRequestStates: z.array(AgentHistoryPullRequestStateSchema).optional(),
   // A free-text filter over agent title, workspace name, branch, and project name.
   // Matching rows follow the requested sort and cursor pagination.
   search: z.string().optional(),
@@ -4018,6 +4025,8 @@ export const ServerInfoStatusPayloadSchema = z
         chatFindOptions: z.boolean().optional(),
         agentHistoryFilters: z.boolean().optional(),
         agentHistoryAgentTypeFilter: z.boolean().optional(),
+        // COMPAT(agentHistoryPullRequestStateFilter): added in v0.11.0-fork.55, remove gate after 2027-05-18.
+        agentHistoryPullRequestStateFilter: z.boolean().optional(),
         // COMPAT(checkoutRefresh): added in v0.1.86, remove gate after 2026-11-29.
         checkoutRefresh: z.boolean().optional(),
         checkoutHistoryRecovery: z.boolean().optional(),
@@ -4383,7 +4392,7 @@ export const WorkspacePullRequestSummarySchema = WorkspacePullRequestPayloadSche
   state: true,
   isMerged: true,
   isDraft: true,
-}).extend({ forge: z.string().optional() });
+}).extend({ forge: z.string().optional(), isInMergeQueue: z.boolean().optional() });
 export type WorkspacePullRequestSummary = z.infer<typeof WorkspacePullRequestSummarySchema>;
 
 export const WorkspaceGitHubRuntimePayloadSchema = z

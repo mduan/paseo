@@ -1,10 +1,12 @@
 /* eslint-disable typescript/consistent-type-definitions -- Workspace instructions require type aliases. */
-import { useCallback, useMemo, type ReactElement } from "react";
+import { Fragment, useCallback, useMemo, type ReactElement } from "react";
 import { Text, View } from "react-native";
 import {
   Archive,
   Bot,
+  CircleSlash,
   Cpu,
+  GitPullRequest,
   PanelsTopLeft,
   Network,
   Server,
@@ -14,6 +16,7 @@ import {
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { AGENT_PROVIDER_DEFINITIONS } from "@getpaseo/protocol/provider-manifest";
+import { PULL_REQUEST_STATES } from "@getpaseo/protocol/pull-request";
 import type { AgentHistoryFilterOptions } from "@getpaseo/protocol/messages";
 import {
   MenuRoot,
@@ -36,6 +39,7 @@ import { buttonControlHeight } from "@/components/ui/control-geometry";
 import { HostStatusDot } from "@/components/host-status-dot";
 import { ProviderIcon } from "@/components/provider-icons";
 import { ProjectIconView } from "@/components/project-icon-view";
+import { PullRequestStateIcon } from "@/git/pull-request-state-icon";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useHosts } from "@/runtime/host-runtime";
 import type { Theme } from "@/styles/theme";
@@ -43,6 +47,7 @@ import {
   EMPTY_HISTORY_FILTERS,
   HistoryStatus,
   HistoryAgentType,
+  HistoryPullRequestState,
   type HistoryFilters,
 } from "./preferences";
 
@@ -56,6 +61,8 @@ const providerLabels = new Map(
 
 const mutedIconMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 const ThemedArchive = withUnistyles(Archive);
+const ThemedCircleSlash = withUnistyles(CircleSlash);
+const ThemedGitPullRequest = withUnistyles(GitPullRequest);
 const ThemedBot = withUnistyles(Bot);
 const ThemedCpu = withUnistyles(Cpu);
 const ThemedPanels = withUnistyles(PanelsTopLeft);
@@ -63,7 +70,14 @@ const ThemedNetwork = withUnistyles(Network);
 const ThemedServer = withUnistyles(Server);
 const ThemedSliders = withUnistyles(SlidersHorizontal);
 
-type FilterOption = { id: string; label: string; leading?: ReactElement };
+type FilterOption = {
+  id: string;
+  label: string;
+  leading?: ReactElement;
+  /** Trigger label when this is the only selected option. */
+  selectedLabel?: string;
+  separatorBefore?: boolean;
+};
 type FilterGroup = {
   id: keyof HistoryFilters;
   title: string;
@@ -73,6 +87,8 @@ type FilterGroup = {
   selected: FilterSelection;
   icon: ReactElement;
   disabled?: boolean;
+  /** Trigger label for a partial selection, before the single and count fallbacks. */
+  selectionLabel?: (selected: readonly string[]) => string | undefined;
 };
 
 function FilterItems({
@@ -150,16 +166,18 @@ function FilterItems({
         {group.title}
       </MenuSelectionHeader>
       {items.map((option) => (
-        <MenuItem
-          key={option.id}
-          leading={option.leading}
-          selected={group.selected?.length === 0 || !!group.selected?.includes(option.id)}
-          closeOnSelect={false}
-          onSelect={option.onSelect}
-          testID={`sessions-${group.id}-filter-item-${option.id}`}
-        >
-          {option.label}
-        </MenuItem>
+        <Fragment key={option.id}>
+          {option.separatorBefore ? <MenuSeparator /> : null}
+          <MenuItem
+            leading={option.leading}
+            selected={group.selected?.length === 0 || !!group.selected?.includes(option.id)}
+            closeOnSelect={false}
+            onSelect={option.onSelect}
+            testID={`sessions-${group.id}-filter-item-${option.id}`}
+          >
+            {option.label}
+          </MenuItem>
+        </Fragment>
       ))}
     </>
   );
@@ -172,7 +190,8 @@ export function hasHistoryFilters(filters: HistoryFilters): boolean {
     filters.providers?.length !== 0 ||
     filters.models?.length !== 0 ||
     filters.status !== HistoryStatus.All ||
-    filters.agentType !== HistoryAgentType.All
+    filters.agentType !== HistoryAgentType.All ||
+    filters.pullRequestStates?.length !== 0
   );
 }
 
@@ -187,8 +206,12 @@ function filterLabel(group: FilterGroup): string {
     return group.all;
   if (!group.selected) return group.none;
   const selected = group.selected;
-  if (selected.length === 1)
-    return group.options.find((option) => option.id === selected[0])?.label ?? group.title;
+  const selectionLabel = group.selectionLabel?.(selected);
+  if (selectionLabel) return selectionLabel;
+  if (selected.length === 1) {
+    const option = group.options.find(({ id }) => id === selected[0]);
+    return option?.selectedLabel ?? option?.label ?? group.title;
+  }
   return `${group.title} (${group.selected.length})`;
 }
 
@@ -197,12 +220,14 @@ export function HistoryFilterBar({
   options,
   supported,
   agentTypeSupported,
+  pullRequestStateSupported,
   onChange,
 }: {
   filters: HistoryFilters;
   options: AgentHistoryFilterOptions;
   supported: boolean;
   agentTypeSupported: boolean;
+  pullRequestStateSupported: boolean;
   onChange: (filters: HistoryFilters) => void;
 }) {
   const { t } = useTranslation();
@@ -314,8 +339,39 @@ export function HistoryFilterBar({
           { id: HistoryStatus.Archived, label: t("agentList.badges.archived") },
         ],
       },
+      {
+        id: "pullRequestStates",
+        title: t("sessions.filters.pullRequestState"),
+        all: t("sessions.filters.allPullRequestStates"),
+        none: t("sessions.filters.noPullRequestStates"),
+        selected: filters.pullRequestStates,
+        icon: <ThemedGitPullRequest size={14} uniProps={mutedIconMapping} />,
+        disabled: !supported || !pullRequestStateSupported,
+        selectionLabel: (selected) =>
+          selected.length === PULL_REQUEST_STATES.length &&
+          PULL_REQUEST_STATES.every((state) => selected.includes(state))
+            ? t("sessions.filters.hasPullRequest")
+            : undefined,
+        options: [
+          ...PULL_REQUEST_STATES.map((state) => {
+            const label = t(`workspace.git.pr.states.${state}`);
+            return {
+              id: state,
+              label,
+              selectedLabel: t("sessions.filters.statePullRequests", { state: label }),
+              leading: <PullRequestStateIcon state={state} size={14} />,
+            };
+          }),
+          {
+            id: HistoryPullRequestState.None,
+            label: t("sessions.filters.noPullRequest"),
+            leading: <ThemedCircleSlash size={14} uniProps={mutedIconMapping} />,
+            separatorBefore: true,
+          },
+        ],
+      },
     ];
-  }, [filters, hosts, options, supported, agentTypeSupported, t]);
+  }, [filters, hosts, options, supported, agentTypeSupported, pullRequestStateSupported, t]);
   const activeCount = groups.filter(
     (group) =>
       !group.disabled &&

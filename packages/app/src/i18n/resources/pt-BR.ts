@@ -328,6 +328,13 @@ export const ptBR: TranslationResources = {
       mainAgents: "Agentes principais",
       subagents: "Subagentes",
 
+      pullRequestState: "Estado do PR",
+      allPullRequestStates: "Todos os estados de PR",
+      noPullRequestStates: "Nenhum estado de PR",
+      hasPullRequest: "Com pull request",
+      noPullRequest: "Sem pull request",
+      statePullRequests: "PRs: {{state}}",
+
       title: "Filtros",
       hosts: "Hosts",
       projects: "Projetos",

@@ -30,6 +30,7 @@ import {
   addRecentHistorySearch,
   HistoryField,
   HistoryAgentType,
+  HistoryPullRequestState,
   HistoryStatus,
 } from "@/components/sessions/preferences";
 
@@ -854,6 +855,7 @@ describe("saveAppSettings", () => {
       models: null,
       status: HistoryStatus.None,
       agentType: HistoryAgentType.None,
+      pullRequestStates: null,
     };
     await saveAppSettings({
       queryClient: new QueryClient(),
@@ -879,6 +881,7 @@ describe("saveAppSettings", () => {
         ],
         status: HistoryStatus.Archived,
         agentType: HistoryAgentType.Subagent,
+        pullRequestStates: [HistoryPullRequestState.Queued, HistoryPullRequestState.None],
       };
 
       await saveAppSettings({

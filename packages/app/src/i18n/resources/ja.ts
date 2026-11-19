@@ -328,6 +328,13 @@ export const ja: TranslationResources = {
       mainAgents: "メインエージェント",
       subagents: "サブエージェント",
 
+      pullRequestState: "PRの状態",
+      allPullRequestStates: "すべてのPRの状態",
+      noPullRequestStates: "PRの状態なし",
+      hasPullRequest: "プルリクエストあり",
+      noPullRequest: "プルリクエストなし",
+      statePullRequests: "{{state}}のPR",
+
       title: "フィルター",
       hosts: "ホスト",
       projects: "プロジェクト",

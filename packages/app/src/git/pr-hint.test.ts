@@ -50,6 +50,7 @@ describe("selectPrHintFromStatus", () => {
     expect(
       selectPrHintFromStatus({ ...githubStatus, isMerged: true, forgeSpecific: queued })?.state,
     ).toBe("merged");
+    expect(selectPrHintFromStatus({ ...githubStatus, isInMergeQueue: true })?.state).toBe("queued");
   });
   it("defaults the forge to github when none is supplied (old daemon)", () => {
     const hint = selectPrHintFromStatus(githubStatus);
