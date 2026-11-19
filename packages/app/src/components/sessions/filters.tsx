@@ -75,7 +75,7 @@ type FilterOption = {
   label: string;
   leading?: ReactElement;
   /** Trigger label when this is the only selected option. */
-  selectedLabel?: string;
+  onlySelectedLabel?: string;
   separatorBefore?: boolean;
 };
 type FilterGroup = {
@@ -88,7 +88,7 @@ type FilterGroup = {
   icon: ReactElement;
   disabled?: boolean;
   /** Trigger label for a partial selection, before the single and count fallbacks. */
-  selectionLabel?: (selected: readonly string[]) => string | undefined;
+  describeSelection?: (selected: readonly string[]) => string | undefined;
 };
 
 function FilterItems({
@@ -206,11 +206,11 @@ function filterLabel(group: FilterGroup): string {
     return group.all;
   if (!group.selected) return group.none;
   const selected = group.selected;
-  const selectionLabel = group.selectionLabel?.(selected);
-  if (selectionLabel) return selectionLabel;
+  const description = group.describeSelection?.(selected);
+  if (description) return description;
   if (selected.length === 1) {
     const option = group.options.find(({ id }) => id === selected[0]);
-    return option?.selectedLabel ?? option?.label ?? group.title;
+    return option?.onlySelectedLabel ?? option?.label ?? group.title;
   }
   return `${group.title} (${group.selected.length})`;
 }
@@ -347,7 +347,7 @@ export function HistoryFilterBar({
         selected: filters.pullRequestStates,
         icon: <ThemedGitPullRequest size={14} uniProps={mutedIconMapping} />,
         disabled: !supported || !pullRequestStateSupported,
-        selectionLabel: (selected) =>
+        describeSelection: (selected) =>
           selected.length === PULL_REQUEST_STATES.length &&
           PULL_REQUEST_STATES.every((state) => selected.includes(state))
             ? t("sessions.filters.hasPullRequest")
@@ -358,7 +358,7 @@ export function HistoryFilterBar({
             return {
               id: state,
               label,
-              selectedLabel: t("sessions.filters.statePullRequests", { state: label }),
+              onlySelectedLabel: t("sessions.filters.statePullRequests", { state: label }),
               leading: <PullRequestStateIcon state={state} size={14} />,
             };
           }),

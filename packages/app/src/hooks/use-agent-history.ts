@@ -460,8 +460,9 @@ export function useAgentHistory(options: {
       isSubagent: isAgentTypeFilterSupported ? options.filter.isSubagent : undefined,
     };
   }, [isFilterSupported, isAgentTypeFilterSupported, options.filter]);
-  const pullRequestStates =
-    isFilterSupported && isPullRequestStateFilterSupported ? options.pullRequestStates : undefined;
+  const pullRequestStates = isPullRequestStateFilterSupported
+    ? options.pullRequestStates
+    : undefined;
   const search = useMemo(() => {
     const trimmed = options.searchOptions?.regex
       ? (options.search ?? "")
