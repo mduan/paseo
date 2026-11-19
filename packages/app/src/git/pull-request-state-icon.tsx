@@ -1,4 +1,5 @@
 import {
+  GalleryVerticalEnd,
   GitMerge,
   GitPullRequest,
   GitPullRequestClosed,
@@ -11,10 +12,12 @@ import type { PrHint } from "@/git/pr-hint";
 const ThemedGitPullRequest = withUnistyles(GitPullRequest);
 const ThemedGitPullRequestDraft = withUnistyles(GitPullRequestDraft);
 const ThemedGitMerge = withUnistyles(GitMerge);
+const ThemedGalleryVerticalEnd = withUnistyles(GalleryVerticalEnd);
 const ThemedGitPullRequestClosed = withUnistyles(GitPullRequestClosed);
 
 const successMapping = (theme: Theme) => ({ color: theme.colors.statusSuccess });
 const mergedMapping = (theme: Theme) => ({ color: theme.colors.statusMerged });
+const warningMapping = (theme: Theme) => ({ color: theme.colors.statusWarning });
 const dangerMapping = (theme: Theme) => ({ color: theme.colors.statusDanger });
 
 const mutedMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
@@ -22,6 +25,7 @@ const mutedMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted })
 const PRESENTATION = {
   draft: { Icon: ThemedGitPullRequestDraft, color: mutedMapping },
   open: { Icon: ThemedGitPullRequest, color: successMapping },
+  queued: { Icon: ThemedGalleryVerticalEnd, color: warningMapping },
   merged: { Icon: ThemedGitMerge, color: mergedMapping },
   closed: { Icon: ThemedGitPullRequestClosed, color: dangerMapping },
 } as const;

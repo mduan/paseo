@@ -120,6 +120,7 @@ function deriveGitlabMergeCapability(gitlab: GitlabMergeFacts): MergeCapability 
     autoMergeEnabled,
     canDisableAutoMerge: autoMergeEnabled,
     mergeBlockedByQueue: false,
+    inMergeQueue: false,
     allowedMethods: GITLAB_MERGE_METHODS,
     preferredMethod: null,
   };

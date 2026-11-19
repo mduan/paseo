@@ -1142,6 +1142,7 @@ export const zhCN: TranslationResources = {
           merged: "已 merge",
           closed: "已关闭",
           open: "Open",
+          queued: "排队中",
         },
         activity: {
           commented: "已评论",

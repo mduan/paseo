@@ -1169,6 +1169,7 @@ export const ru: TranslationResources = {
           merged: "Объединён",
           closed: "Закрыт",
           open: "Открыт",
+          queued: "В очереди",
         },
         activity: {
           commented: "Оставлен комментарий",

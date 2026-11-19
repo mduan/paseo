@@ -1150,6 +1150,7 @@ export const ar: TranslationResources = {
           merged: "تم الدمج",
           closed: "مغلق",
           open: "يفتح",
+          queued: "في قائمة الانتظار",
         },
         activity: {
           commented: "علق",

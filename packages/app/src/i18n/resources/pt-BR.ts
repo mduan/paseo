@@ -1175,6 +1175,7 @@ export const ptBR: TranslationResources = {
           merged: "Mergeada",
           closed: "Fechada",
           open: "Aberta",
+          queued: "Na fila",
         },
         activity: {
           commented: "Comentou",

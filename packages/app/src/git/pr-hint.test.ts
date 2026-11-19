@@ -36,6 +36,21 @@ describe("selectPrHintFromStatus", () => {
       "closed",
     );
   });
+  it("marks an open GitHub PR in the merge queue as queued", () => {
+    const queued = { forge: "github", isInMergeQueue: true };
+    expect(selectPrHintFromStatus({ ...githubStatus, forgeSpecific: queued })?.state).toBe(
+      "queued",
+    );
+    expect(
+      selectPrHintFromStatus({
+        ...githubStatus,
+        forgeSpecific: { ...queued, isInMergeQueue: false },
+      })?.state,
+    ).toBe("open");
+    expect(
+      selectPrHintFromStatus({ ...githubStatus, isMerged: true, forgeSpecific: queued })?.state,
+    ).toBe("merged");
+  });
   it("defaults the forge to github when none is supplied (old daemon)", () => {
     const hint = selectPrHintFromStatus(githubStatus);
     expect(hint).toMatchObject({ number: 42, forge: "github" });

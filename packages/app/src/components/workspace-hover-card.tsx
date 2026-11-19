@@ -704,6 +704,7 @@ function CopyableInfoRow({
 
 const PR_BADGE_VARIANTS: Record<PrHint["state"], StatusBadgeVariant> = {
   open: "success",
+  queued: "warning",
   merged: "merged",
   closed: "error",
   draft: "muted",

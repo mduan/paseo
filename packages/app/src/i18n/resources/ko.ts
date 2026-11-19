@@ -1158,6 +1158,7 @@ export const ko: TranslationResources = {
           merged: "병합됨",
           closed: "닫힘",
           open: "열림",
+          queued: "대기열",
         },
         activity: {
           commented: "댓글 작성됨",
