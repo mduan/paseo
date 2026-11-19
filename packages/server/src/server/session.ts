@@ -23,6 +23,7 @@ import { basename, resolve, sep } from "path";
 import { homedir } from "node:os";
 import { CLIENT_CAPS, type ClientCapability } from "@getpaseo/protocol/client-capabilities";
 import { formatPluginSourceReference } from "@getpaseo/protocol/plugin-source-reference";
+import { derivePullRequestState } from "@getpaseo/protocol/pull-request";
 import {
   serializeAgentStreamEvent,
   serializeDispatchedAgentStreamEvent,
@@ -247,6 +248,7 @@ import {
   type GitHubService,
 } from "../services/github-service.js";
 import type { ForgeService } from "../services/forge-service.js";
+import { isGitHubPullRequestStatusFacts } from "../services/github-facts.js";
 import {
   createLinearIntegrationService,
   type LinearIntegrationService,
@@ -5741,8 +5743,12 @@ export class Session {
     filter: AgentUpdatesFilter | undefined;
     search?: string;
     searchOptions?: FetchAgentHistoryRequestMessage["searchOptions"];
+    pullRequestStates?: FetchAgentHistoryRequestMessage["pullRequestStates"];
   }): Promise<FetchAgentsResponseEntry[]> {
     const { candidates, limit, getPlacement, filter, search, searchOptions } = params;
+    const pullRequestStates = params.pullRequestStates?.length
+      ? new Set(params.pullRequestStates)
+      : undefined;
     const matchesSearch = search
       ? createAgentHistorySearch({ query: search, options: searchOptions })
       : undefined;
@@ -5776,6 +5782,9 @@ export class Session {
                   isMerged: pullRequest.isMerged,
                   isDraft: pullRequest.isDraft,
                   forge: snapshot?.forge.forge,
+                  isInMergeQueue:
+                    isGitHubPullRequestStatusFacts(pullRequest.forgeSpecific) &&
+                    pullRequest.forgeSpecific.isInMergeQueue,
                 }
               : null,
           };
@@ -5813,6 +5822,15 @@ export class Session {
           continue;
         }
         if (matchesSearch && !matchesSearch(entry)) continue;
+        if (
+          pullRequestStates &&
+          !pullRequestStates.has(
+            entry.workspacePullRequest
+              ? derivePullRequestState(entry.workspacePullRequest)
+              : "none",
+          )
+        )
+          continue;
         matchedEntries.push(entry);
         if (matchedEntries.length > limit) {
           break;
@@ -5925,6 +5943,8 @@ export class Session {
       search,
       searchOptions:
         request.type === "fetch_agent_history_request" ? request.searchOptions : undefined,
+      pullRequestStates:
+        request.type === "fetch_agent_history_request" ? request.pullRequestStates : undefined,
     });
 
     const pagedEntries = matchedEntries.slice(0, limit);

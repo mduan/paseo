@@ -328,6 +328,13 @@ export const ru: TranslationResources = {
       mainAgents: "Основные агенты",
       subagents: "Субагенты",
 
+      pullRequestState: "Статус PR",
+      allPullRequestStates: "Все статусы PR",
+      noPullRequestStates: "Нет статусов PR",
+      hasPullRequest: "Есть pull request",
+      noPullRequest: "Без pull request",
+      statePullRequests: "PR: {{state}}",
+
       title: "Фильтры",
       hosts: "Хосты",
       projects: "Проекты",

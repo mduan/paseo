@@ -5144,6 +5144,7 @@ test("fetches paginated agent history separately from active agents", async () =
   const promise = client.fetchAgentHistory({
     search: " bill ",
     searchOptions: { regex: true, caseSensitive: true, wholeWord: true },
+    pullRequestStates: ["queued", "none"],
     page: { limit: 25, cursor: "cursor-1" },
     sort: [{ key: "updated_at", direction: "desc" }],
   });
@@ -5153,6 +5154,7 @@ test("fetches paginated agent history separately from active agents", async () =
   expect(request.type).toBe("fetch_agent_history_request");
   expect(request.search).toBe(" bill ");
   expect(request.searchOptions).toEqual({ regex: true, caseSensitive: true, wholeWord: true });
+  expect(request.pullRequestStates).toEqual(["queued", "none"]);
   expect(request.page).toEqual({ limit: 25, cursor: "cursor-1" });
 
   mock.triggerMessage(

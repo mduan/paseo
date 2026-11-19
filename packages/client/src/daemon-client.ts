@@ -2455,6 +2455,7 @@ export class DaemonClient {
       requestId: resolvedRequestId,
       ...(options?.includeFilterOptions ? { includeFilterOptions: true } : {}),
       ...(options?.filter ? { filter: options.filter } : {}),
+      ...(options?.pullRequestStates ? { pullRequestStates: options.pullRequestStates } : {}),
       ...(options?.search ? { search: options.search } : {}),
       ...(options?.searchOptions ? { searchOptions: options.searchOptions } : {}),
       ...(options?.sort ? { sort: options.sort } : {}),

@@ -28,7 +28,11 @@ import type { ProcessDetails } from "./workspace-ports/parse.js";
 import type { SessionOptions } from "./session.js";
 import { OWNER_PERMISSIONS } from "./authorization/index.js";
 import type { AgentUpdatesService } from "./session/agent-updates/agent-updates-service.js";
-import type { AgentSnapshotPayload, SessionOutboundMessage } from "@getpaseo/protocol/messages";
+import type {
+  AgentHistoryPullRequestState,
+  AgentSnapshotPayload,
+  SessionOutboundMessage,
+} from "@getpaseo/protocol/messages";
 import type { TerminalManager } from "../terminal/terminal-manager.js";
 import { createTerminalManager } from "../terminal/terminal-manager.js";
 import { AgentManager, type AgentManagerEvent, type ManagedAgent } from "./agent/agent-manager.js";
@@ -3508,6 +3512,102 @@ test("fetch_agent_history_request filters across history and paginates chronolog
   const nextChildren = filterByType(emitted, "fetch_agent_history_response")[7];
   expect(nextChildren.payload.entries.map((entry) => entry.agent.id)).toEqual(["strong"]);
   expect(nextChildren.payload.pageInfo.hasMore).toBe(false);
+});
+
+test("fetch_agent_history_request filters by pull request state", async () => {
+  const emitted: SessionOutboundMessage[] = [];
+  const session = createSessionForWorkspaceTests();
+  const project = createPersistedProjectRecord({
+    projectId: "proj-pr-state",
+    rootPath: path.resolve("/tmp/pr-state"),
+    kind: "git",
+    displayName: "pr-state",
+    createdAt: "2026-03-01T12:00:00.000Z",
+    updatedAt: "2026-03-01T12:00:00.000Z",
+  });
+  const workspaces = ["queued", "merged", "none"].map((id) =>
+    createPersistedWorkspaceRecord({
+      workspaceId: `ws-${id}`,
+      projectId: project.projectId,
+      cwd: path.resolve(`/tmp/pr-state/${id}`),
+      kind: "worktree",
+      displayName: id,
+      createdAt: "2026-03-01T12:00:00.000Z",
+      updatedAt: "2026-03-01T12:00:00.000Z",
+    }),
+  );
+  const pullRequest = {
+    title: "Change",
+    state: "open",
+    baseRefName: "main",
+    headRefName: "feature",
+    isMerged: false,
+  };
+  const pullRequestsByCwd = new Map([
+    [
+      workspaces[0].cwd,
+      {
+        ...pullRequest,
+        url: "https://github.com/acme/repo/pull/1",
+        forgeSpecific: { forge: "github", isInMergeQueue: true },
+      },
+    ],
+    [
+      workspaces[1].cwd,
+      {
+        ...pullRequest,
+        url: "https://github.com/acme/repo/pull/2",
+        state: "merged",
+        isMerged: true,
+      },
+    ],
+  ]);
+  const snapshots = new Map(
+    await Promise.all(
+      workspaces.map(async (workspace) => {
+        const snapshot = await session.workspaceGitService.getSnapshot(workspace.cwd);
+        snapshot.forge.pullRequest = pullRequestsByCwd.get(workspace.cwd) ?? null;
+        return [workspace.cwd, snapshot] as const;
+      }),
+    ),
+  );
+  session.workspaceGitService.peekSnapshot = (cwd) => snapshots.get(cwd) ?? null;
+  session.emit = (message) => {
+    if (isSessionOutboundMessage(message)) emitted.push(message);
+  };
+  session.projectRegistry.get = async () => project;
+  session.workspaceRegistry.list = async () => workspaces;
+  session.workspaceRegistry.get = async (id) =>
+    workspaces.find((workspace) => workspace.workspaceId === id) ?? null;
+  session.listAgentPayloads = async () =>
+    workspaces.map((workspace) =>
+      makeAgent({
+        id: workspace.displayName,
+        cwd: workspace.cwd,
+        workspaceId: workspace.workspaceId,
+        status: "idle",
+        updatedAt: "2026-03-01T12:00:00.000Z",
+      }),
+    );
+
+  const fetchIds = async (pullRequestStates: AgentHistoryPullRequestState[]) => {
+    await session.handleMessage({
+      type: "fetch_agent_history_request",
+      requestId: `pr-states-${pullRequestStates.join("-")}`,
+      pullRequestStates,
+    });
+    const entries = filterByType(emitted, "fetch_agent_history_response").at(-1)!.payload.entries;
+    return entries.map((entry) => entry.agent.id).sort();
+  };
+
+  expect(await fetchIds([])).toEqual(["merged", "none", "queued"]);
+  expect(await fetchIds(["queued"])).toEqual(["queued"]);
+  expect(await fetchIds(["open", "merged"])).toEqual(["merged"]);
+  expect(await fetchIds(["none"])).toEqual(["none"]);
+  expect(
+    filterByType(emitted, "fetch_agent_history_response")[1].payload.entries[0].workspacePullRequest
+      ?.isInMergeQueue,
+  ).toBe(true);
 });
 
 test("fetch_agent_history_request rejects a malformed search cursor", async () => {

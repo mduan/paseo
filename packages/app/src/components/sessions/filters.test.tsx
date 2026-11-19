@@ -57,6 +57,7 @@ function Filters() {
         onChange={setFilters}
         supported
         agentTypeSupported
+        pullRequestStateSupported
         options={options}
       />
     </I18nextProvider>
@@ -118,11 +119,38 @@ describe("History filter checkboxes", () => {
     );
   });
 
+  it("labels pull request state selections", () => {
+    const view = render(<Filters />);
+    const trigger = view.getByTestId("sessions-pullRequestStates-filter-trigger");
+    const item = (id: string) => view.getByTestId(`sessions-pullRequestStates-filter-item-${id}`);
+    expect(trigger.textContent).toBe("All PR states");
+    fireEvent.click(trigger);
+    fireEvent.click(item("none"));
+    expect(trigger.textContent).toBe("Has pull request");
+    fireEvent.click(view.getByTestId("sessions-pullRequestStates-filter-all"));
+    fireEvent.click(view.getByTestId("sessions-pullRequestStates-filter-all"));
+    expect(trigger.textContent).toBe("No PR states");
+    fireEvent.click(item("queued"));
+    expect(trigger.textContent).toBe("Queued PRs");
+    fireEvent.click(item("none"));
+    expect(trigger.textContent).toBe("PR state (2)");
+    fireEvent.click(item("queued"));
+    expect(trigger.textContent).toBe("No pull request");
+  });
+
   it("keeps every group's bulk action and checkboxes in the compact sheet", () => {
     layout.compact = true;
     const view = render(<Filters />);
     fireEvent.click(view.getByTestId("sessions-filters-trigger"));
-    for (const group of ["hosts", "projects", "providers", "models", "agentType", "status"]) {
+    for (const group of [
+      "hosts",
+      "projects",
+      "providers",
+      "models",
+      "agentType",
+      "status",
+      "pullRequestStates",
+    ]) {
       const all = view.getByTestId(`sessions-${group}-filter-all`);
       fireEvent.click(all);
       expect(all.textContent).toBe("Select all");

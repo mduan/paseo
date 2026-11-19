@@ -320,6 +320,13 @@ export const en = {
       mainAgents: "Main agents",
       subagents: "Subagents",
 
+      pullRequestState: "PR state",
+      allPullRequestStates: "All PR states",
+      noPullRequestStates: "No PR states",
+      hasPullRequest: "Has pull request",
+      noPullRequest: "No pull request",
+      statePullRequests: "{{state}} PRs",
+
       title: "Filters",
       hosts: "Hosts",
       projects: "Projects",

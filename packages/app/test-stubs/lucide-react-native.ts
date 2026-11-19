@@ -57,6 +57,7 @@ export const FolderOpen = StubIcon;
 export const FolderPlus = StubIcon;
 export const FolderSearch = StubIcon;
 export const FolderTree = StubIcon;
+export const GalleryVerticalEnd = StubIcon;
 export const Gift = StubIcon;
 export const GitBranch = StubIcon;
 export const GitCommitHorizontal = StubIcon;
