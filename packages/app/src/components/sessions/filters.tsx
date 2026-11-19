@@ -443,7 +443,7 @@ export function HistoryFilterBar({
               {filterLabel(group)}
             </Text>
           </MenuTrigger>
-          <MenuSurface width={280} maxHeight={400} scrollable>
+          <MenuSurface minWidth={200} maxWidth={280} maxHeight={400} scrollable>
             {group.disabled ? (
               <>
                 <MenuLabel>{group.title}</MenuLabel>
