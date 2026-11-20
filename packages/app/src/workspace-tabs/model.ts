@@ -56,7 +56,6 @@ export type WorkspaceTabTarget =
   | WorkspaceWorkingDiffTabTarget
   | PluginWorkspaceTabTarget
   | { kind: "setup"; workspaceId: string }
-  | { kind: "commit_diff"; sha: string }
   | WorkspaceTurnDiffTabTarget;
 
 export interface WorkspaceTab {

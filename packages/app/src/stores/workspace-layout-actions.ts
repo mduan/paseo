@@ -1099,11 +1099,7 @@ export function collectAllPanes(root: SplitNode): SplitPane[] {
 }
 
 function isEphemeralTab(tab: WorkspaceTab): boolean {
-  return (
-    tab.target.kind === "commit_diff" ||
-    tab.target.kind === "turn_diff" ||
-    tab.target.kind === "new_tab"
-  );
+  return tab.target.kind === "turn_diff" || tab.target.kind === "new_tab";
 }
 
 function stripEphemeralTabsFromNode(node: SplitNodeInternal): SplitNodeInternal {

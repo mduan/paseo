@@ -1756,21 +1756,20 @@ describe("workspace-layout-store actions", () => {
     expect(layout.focusedPaneId).toBe("main");
   });
 
-  it.each([
-    { kind: "file", path: "src/app.ts" } as const,
-    { kind: "working_diff" } as const,
-    { kind: "commit_diff", sha: "abc1234" } as const,
-  ])("allows $kind tabs to move into Explorer", (target) => {
-    const workspaceKey = createWorkspaceKey();
-    const store = workspaceLayoutStore.getState();
-    const tabId = store.openTab({ workspaceKey, target, intent: "reveal" });
+  it.each([{ kind: "file", path: "src/app.ts" } as const, { kind: "working_diff" } as const])(
+    "allows $kind tabs to move into Explorer",
+    (target) => {
+      const workspaceKey = createWorkspaceKey();
+      const store = workspaceLayoutStore.getState();
+      const tabId = store.openTab({ workspaceKey, target, intent: "reveal" });
 
-    store.showExplorerSidebar(workspaceKey);
-    store.moveTabToPane(workspaceKey, tabId as string, "explorer");
+      store.showExplorerSidebar(workspaceKey);
+      store.moveTabToPane(workspaceKey, tabId as string, "explorer");
 
-    const layout = workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
-    expect(findPaneContainingTab(layout.root, tabId as string)?.id).toBe("explorer");
-  });
+      const layout = workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
+      expect(findPaneContainingTab(layout.root, tabId as string)?.id).toBe("explorer");
+    },
+  );
 
   it("keeps reconcile auto-opened agents out of the focused explorer pane", () => {
     const workspaceKey = createWorkspaceKey();
@@ -3120,7 +3119,7 @@ describe("workspace-layout-store actions", () => {
     ]);
   });
 
-  it("persists working diff tabs while stripping commit diff tabs", () => {
+  it("persists working diff tabs while stripping ephemeral turn diff tabs", () => {
     const workspaceKey = createWorkspaceKey();
     const store = workspaceLayoutStore.getState();
 
@@ -3134,7 +3133,7 @@ describe("workspace-layout-store actions", () => {
     });
     store.openTab({
       workspaceKey: workspaceKey,
-      target: { kind: "commit_diff", sha: "abc123" },
+      target: { kind: "turn_diff", agentId: "agent-1", turnId: "turn-1" },
       intent: "reveal",
     });
 

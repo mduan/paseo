@@ -82,11 +82,6 @@ const manifests = {
     supportedHosts: ["main"],
     resourceKey: (target) => target.workspaceId,
   },
-  commit_diff: {
-    kind: "commit_diff",
-    supportedHosts: ["main", "explorer"],
-    resourceKey: (target) => target.sha,
-  },
   turn_diff: {
     kind: "turn_diff",
     supportedHosts: ["main", "explorer"],

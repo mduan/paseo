@@ -1,7 +1,6 @@
 import {
   keepPreviousData,
   skipToken,
-  useQueries,
   useQuery,
   type QueryKey,
   type QueryClient,
@@ -55,12 +54,6 @@ export function useFetchQuery<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> {
   return useQuery(fetchQueryOptions(input), queryClient);
-}
-
-export function useFetchQueries<TData>(
-  inputs: FetchQueryInput<TData, Error, TData, QueryKey>[],
-): UseQueryResult<TData, Error>[] {
-  return useQueries({ queries: inputs.map((input) => fetchQueryOptions(input)) });
 }
 
 function replicaQueryOptions<
