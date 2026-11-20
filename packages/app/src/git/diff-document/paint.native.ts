@@ -1,3 +1,4 @@
+import { isLineHighlighted, type ResolvedLineHighlight } from "./line-range";
 import {
   ClipOp,
   PaintStyle,
@@ -59,6 +60,7 @@ export interface NativePaints {
   statusDanger: SkPaint;
   statusWarning: SkPaint;
   emptyBackground: SkPaint;
+  selection: SkPaint;
   text: Record<string, SkPaint>;
 }
 
@@ -78,6 +80,7 @@ export function createNativePaints(palette: DiffPalette): NativePaints {
     statusDanger: paint(palette.statusDanger),
     statusWarning: paint(palette.statusWarning),
     emptyBackground: paint(palette.emptyBackground),
+    selection: paint(palette.selection),
     text: Object.fromEntries(
       [
         ...new Set([palette.foreground, palette.foregroundMuted, ...Object.values(palette.syntax)]),
@@ -263,6 +266,7 @@ export function recordNativeSlabPictures(input: {
   viewportWidth: number;
   textLayout: NativeTextLayout;
   paints: NativePaints;
+  lineHighlight?: ResolvedLineHighlight;
 }): {
   fixed: SkPicture;
   gutter: SkPicture;
@@ -282,6 +286,7 @@ export function recordNativeSlabPictures(input: {
     horizontalOffsets: {},
     textLayout: input.textLayout,
     paints: input.paints,
+    lineHighlight: input.lineHighlight,
     layer: "fixed",
     fileIndex: input.fileIndex,
   });
@@ -383,6 +388,7 @@ interface PaintNativeRangeInput {
   horizontalOffsets: Readonly<DiffHorizontalOffsets>;
   textLayout: NativeTextLayout;
   paints: NativePaints;
+  lineHighlight?: ResolvedLineHighlight;
   layer: "all" | "fixed" | "content";
   contentCell?: "unified" | "left" | "right";
   fileIndex?: number;
@@ -437,6 +443,12 @@ function paintNativeRange(input: PaintNativeRangeInput): void {
       const columnX = cellIndex * columnWidth;
       if (paintsFixedContent) {
         paintNativeFixedCell({ input, row, file, cell, columnX, columnWidth, y, backgroundPaints });
+        if (isLineHighlighted(input.lineHighlight, row, cellIndex)) {
+          input.canvas.drawRect(
+            Skia.XYWHRect(columnX, y, columnWidth, row.height - row.reviewHeight),
+            input.paints.selection,
+          );
+        }
       }
       if (
         paintsCodeContent &&

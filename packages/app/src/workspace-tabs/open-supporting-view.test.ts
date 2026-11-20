@@ -1,3 +1,4 @@
+import { TurnDiffOpenLocation } from "@/hooks/use-settings/storage";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({
@@ -18,6 +19,7 @@ import {
 import {
   autoOpenWorkspacePullRequest,
   openComposerChanges,
+  openChatDiff,
   openWorkspaceChanges,
   openWorkspacePullRequest,
 } from "@/workspace-tabs/open-supporting-view";
@@ -327,5 +329,103 @@ describe("automatic PR placement", () => {
         "explorer",
       )!.tabIds,
     ).toEqual(["files", "pull_request"]);
+  });
+});
+
+describe("openChatDiff", () => {
+  it.each([
+    TurnDiffOpenLocation.Main,
+    TurnDiffOpenLocation.Horizontal,
+    TurnDiffOpenLocation.Vertical,
+    TurnDiffOpenLocation.Explorer,
+  ])("reuses a Changes tab and updates its line range at %s", (destination) => {
+    const store = useWorkspaceLayoutStore.getState();
+    const sourceTabId = store.openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "agent", agentId: "chat" },
+      intent: "new",
+    })!;
+    const input = { workspaceKey: WORKSPACE_KEY, sourceTabId, isCompact: false, destination };
+    const first = openChatDiff({
+      ...input,
+      target: { kind: "working_diff", focusPath: "a.ts", focusRequestId: 1 },
+    });
+    const second = openChatDiff({
+      ...input,
+      target: {
+        kind: "working_diff",
+        focusPath: "b.ts",
+        focusRequestId: 2,
+        focusLineStart: 10,
+        focusLineEnd: 15,
+      },
+    });
+    expect(second).toBe(first);
+    const tabs = collectAllTabs(
+      useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY]!.root,
+    ).filter((tab) => tab.target.kind === "working_diff");
+    expect(tabs).toHaveLength(1);
+    expect(tabs[0]!.target).toEqual({
+      kind: "working_diff",
+      focusPath: "b.ts",
+      focusRequestId: 2,
+      focusLineStart: 10,
+      focusLineEnd: 15,
+    });
+  });
+
+  it("prefers the Changes instance already in the requested pane", () => {
+    const store = useWorkspaceLayoutStore.getState();
+    const sourceTabId = store.openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "agent", agentId: "chat" },
+      intent: "new",
+    })!;
+    const mainDiffId = store.openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "working_diff" },
+      intent: "new",
+    });
+    const paneId = store.showExplorerSidebar(WORKSPACE_KEY)!;
+    const explorerDiffId = store.openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "working_diff" },
+      intent: "new",
+      placement: { mode: "pane", paneId },
+    });
+    const target = { kind: "working_diff" as const, focusPath: "b.ts", focusRequestId: 3 };
+    expect(
+      openChatDiff({
+        isCompact: false,
+        workspaceKey: WORKSPACE_KEY,
+        sourceTabId,
+        destination: TurnDiffOpenLocation.Explorer,
+        target,
+      }),
+    ).toBe(explorerDiffId);
+    const tabs = collectAllTabs(
+      useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY]!.root,
+    );
+    expect(tabs.find((tab) => tab.tabId === mainDiffId)?.target).toEqual({ kind: "working_diff" });
+    expect(tabs.find((tab) => tab.tabId === explorerDiffId)?.target).toEqual(target);
+  });
+
+  it("opens a compact diff full screen rather than in the Explorer", () => {
+    const store = useWorkspaceLayoutStore.getState();
+    const sourceTabId = store.openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "agent", agentId: "chat" },
+      intent: "new",
+    })!;
+    const tabId = openChatDiff({
+      isCompact: true,
+      workspaceKey: WORKSPACE_KEY,
+      sourceTabId,
+      destination: TurnDiffOpenLocation.Main,
+      target: { kind: "working_diff", focusPath: "a.ts", focusLineStart: 2 },
+    });
+    const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY]!;
+    expect(findPaneById(layout.root, layout.focusedPaneId)?.focusedTabId).toBe(tabId);
+    expect(usePanelStore.getState().mobilePanel.target).toBe("agent");
   });
 });

@@ -1,3 +1,5 @@
+import { resolveLineHighlight, type ResolvedLineHighlight } from "./line-range";
+import { resolveDiffFocusInModel } from "./focus";
 import { Canvas, Group, Picture, type SkPicture } from "@shopify/react-native-skia";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -245,23 +247,45 @@ export function DiffSurface(props: DiffSurfaceProps) {
     );
   }, [horizontalOffsets, model.files]);
 
+  const documentFocus = useMemo(
+    () => (props.mode.kind === "working" ? resolveDiffFocusInModel(model, props.mode) : undefined),
+    [model, props.mode],
+  );
   const mode = props.mode;
   const collapsedFilePaths = props.collapsedFilePaths;
   const onToggleFile = props.onToggleFile;
   useEffect(() => {
-    if (mode.kind !== "working") return;
-    const focusPath = mode.focusPath;
-    if (!focusPath) return;
-    const requestKey = `${mode.focusRequestId ?? "initial"}:${focusPath}`;
+    if (mode.kind !== "working" || mode.focusPending || !mode.focusPath) return;
+    if (viewport.width <= 0 || viewport.height <= 0) return;
+    const requestKey = JSON.stringify([
+      mode.focusRequestId,
+      mode.focusPath,
+      mode.focusLineStart,
+      mode.focusLineEnd,
+    ]);
     if (consumedFocusRef.current === requestKey) return;
-    if (collapsedFilePaths.has(focusPath)) onToggleFile(focusPath);
-    const file = model.files.find((entry) => entry.path === focusPath);
-    if (file) {
-      scrollTop.value = file.top;
-      scrollRef.current?.scrollTo({ y: file.top, animated: false });
+    if (collapsedFilePaths.has(mode.focusPath)) {
+      onToggleFile(mode.focusPath);
+      return;
+    }
+    if (documentFocus && scrollRef.current) {
+      scrollTop.value = documentFocus.top;
+      scrollRef.current.scrollTo({ y: documentFocus.top, animated: false });
       consumedFocusRef.current = requestKey;
     }
-  }, [collapsedFilePaths, mode, model.files, onToggleFile, scrollTop]);
+  }, [
+    collapsedFilePaths,
+    mode,
+    documentFocus,
+    onToggleFile,
+    viewport.width,
+    viewport.height,
+    scrollTop,
+  ]);
+  const lineHighlight = useMemo(
+    () => resolveLineHighlight(model, documentFocus?.range),
+    [model, documentFocus?.range],
+  );
   const contentInsetBottom = props.contentInsetBottom ?? 0;
   const contentHeight = Math.max(model.height, viewport.height) + contentInsetBottom;
   const keyboardSpacerStyle = useAnimatedStyle(
@@ -285,6 +309,7 @@ export function DiffSurface(props: DiffSurfaceProps) {
           scrollTop={scrollTop}
           textLayout={textLayout}
           paints={paints}
+          lineHighlight={lineHighlight}
           horizontalOffsets={horizontalOffsets}
         />
         {interactionFiles.map((file) => (
@@ -327,6 +352,7 @@ function NativeCanvasSlabLayer({
   scrollTop,
   textLayout,
   paints,
+  lineHighlight,
   horizontalOffsets,
 }: {
   model: DiffDocumentModel;
@@ -334,6 +360,7 @@ function NativeCanvasSlabLayer({
   scrollTop: SharedValue<number>;
   textLayout: NativeTextLayout;
   paints: NativePaints;
+  lineHighlight?: ResolvedLineHighlight;
   horizontalOffsets: SharedValue<DiffHorizontalOffsets>;
 }) {
   const [windowTop, setWindowTop] = useState(0);
@@ -365,6 +392,7 @@ function NativeCanvasSlabLayer({
       model={model}
       textLayout={textLayout}
       paints={paints}
+      lineHighlight={lineHighlight}
       horizontalOffsets={horizontalOffsets}
     />
   ));
@@ -568,12 +596,14 @@ function NativeCanvasSlabView({
   model,
   textLayout,
   paints,
+  lineHighlight,
   horizontalOffsets,
 }: {
   slab: NativeCanvasSlab;
   model: DiffDocumentModel;
   textLayout: NativeTextLayout;
   paints: NativePaints;
+  lineHighlight?: ResolvedLineHighlight;
   horizontalOffsets: SharedValue<DiffHorizontalOffsets>;
 }) {
   const file = model.files[slab.fileIndex];
@@ -587,8 +617,9 @@ function NativeCanvasSlabView({
         viewportWidth: model.viewportWidth,
         textLayout,
         paints,
+        lineHighlight,
       }),
-    [model, paints, slab.fileIndex, slab.height, slab.top, textLayout],
+    [model, paints, lineHighlight, slab.fileIndex, slab.height, slab.top, textLayout],
   );
   const style = useMemo<ViewStyle>(
     () => ({

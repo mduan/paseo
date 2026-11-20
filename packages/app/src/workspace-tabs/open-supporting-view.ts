@@ -81,7 +81,12 @@ export function openWorkspacePullRequest(input: OpenWorkspacePullRequestInput): 
   });
 }
 
-/** Opens a turn's diff at the "Opening a turn's changes from a chat" destination. */
+type OpenChatDiffInput = Pick<WorkspaceViewInput, "isCompact" | "workspaceKey"> & {
+  target: Extract<WorkspaceTabTarget, { kind: "turn_diff" | "working_diff" }>;
+  destination: TurnDiffOpenLocation;
+  sourceTabId: string;
+};
+
 export function openTurnDiff(input: {
   isCompact: boolean;
   workspaceKey: string | null;
@@ -89,6 +94,10 @@ export function openTurnDiff(input: {
   destination: TurnDiffOpenLocation;
   sourceTabId: string;
 }): string | null {
+  return openChatDiff(input);
+}
+
+export function openChatDiff(input: OpenChatDiffInput): string | null {
   if (!input.workspaceKey) return null;
   const isDesktop = !usesCompactExplorerSidebar(input);
   const isAdjacent =

@@ -27,15 +27,21 @@ const useWorkingDiffComparisonStore = create<WorkingDiffComparisonStore>((set) =
 }));
 
 export function useWorkingDiffComparison(
-  input: WorkingDiffCheckoutIdentity & { isDirty: boolean },
+  input: WorkingDiffCheckoutIdentity & { isDirty: boolean; combinedDiffSupported: boolean },
 ): {
   comparison: WorkingDiffComparison;
   commitRange: CommitRange | undefined;
   selectComparison: (comparison: WorkingDiffComparison, commitRange?: CommitRange) => void;
 } {
-  const { serverId, workspaceId, cwd, isDirty } = input;
+  const { serverId, workspaceId, cwd, isDirty, combinedDiffSupported } = input;
   const comparison = useWorkingDiffComparisonStore((state) =>
-    resolveWorkingDiffComparisonFromState(state, { serverId, workspaceId, cwd, isDirty }),
+    resolveWorkingDiffComparisonFromState(state, {
+      serverId,
+      workspaceId,
+      cwd,
+      isDirty,
+      combinedDiffSupported,
+    }),
   );
   const commitRange = useWorkingDiffComparisonStore((state) =>
     resolveCommitRangeFromState(state, { serverId, workspaceId, cwd }),

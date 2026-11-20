@@ -523,6 +523,13 @@ export const fr: TranslationResources = {
   },
   workspace: {
     chatFileMenu: {
+      openDiff: "Ouvrir le diff",
+      diffRight: "Ouvrir le diff dans le volet droit",
+      diffLeft: "Ouvrir le diff dans le volet gauche",
+      diffBottom: "Ouvrir le diff dans le volet inférieur",
+      diffTop: "Ouvrir le diff dans le volet supérieur",
+      diffExplorer: "Ouvrir le diff dans la barre latérale de l’Explorateur",
+
       explorer: "Ouvrir dans la barre latérale de l’explorateur",
       open: "Ouvrir",
       right: "Ouvrir dans le volet droit",
@@ -1064,6 +1071,7 @@ export const fr: TranslationResources = {
         },
       },
       diff: {
+        noChangesInFile: "Aucune modification dans {{file}}",
         openChangesTab: "Ouvrir l'onglet Modifications",
         closeChangesTab: "Fermer l'onglet Modifications",
         jumpToFile: {

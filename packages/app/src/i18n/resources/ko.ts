@@ -517,6 +517,13 @@ export const ko: TranslationResources = {
   },
   workspace: {
     chatFileMenu: {
+      openDiff: "차이 열기",
+      diffRight: "오른쪽 창에서 차이 열기",
+      diffLeft: "왼쪽 창에서 차이 열기",
+      diffBottom: "아래쪽 창에서 차이 열기",
+      diffTop: "위쪽 창에서 차이 열기",
+      diffExplorer: "탐색기 사이드바에서 차이 열기",
+
       explorer: "탐색기 사이드바에서 열기",
       open: "열기",
       right: "오른쪽 창에서 열기",
@@ -1038,6 +1045,7 @@ export const ko: TranslationResources = {
         },
       },
       diff: {
+        noChangesInFile: "{{file}}에 변경 사항이 없습니다",
         openChangesTab: "변경사항 탭 열기",
         closeChangesTab: "변경사항 탭 닫기",
         jumpToFile: {

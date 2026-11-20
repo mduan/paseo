@@ -27,13 +27,13 @@ describe("working diff comparison", () => {
     );
   });
 
-  it("defaults from checkout dirtiness and honors a matching manual selection", () => {
+  it("defaults to All changes for clean and dirty checkouts and honors a manual selection", () => {
     expect(
       resolveWorkingDiffComparisonFromState(emptyState(), { ...checkout, isDirty: true }),
-    ).toBe("uncommitted");
+    ).toBe(LiveDiffComparison.All);
     expect(
       resolveWorkingDiffComparisonFromState(emptyState(), { ...checkout, isDirty: false }),
-    ).toBe("base");
+    ).toBe(LiveDiffComparison.All);
 
     const selected = selectWorkingDiffComparisonInState(emptyState(), {
       ...checkout,
@@ -43,6 +43,23 @@ describe("working diff comparison", () => {
     expect(resolveWorkingDiffComparisonFromState(selected, { ...checkout, isDirty: true })).toBe(
       "base",
     );
+  });
+
+  it("keeps the dirty-state default on hosts without combined diffs", () => {
+    expect(
+      resolveWorkingDiffComparisonFromState(emptyState(), {
+        ...checkout,
+        isDirty: true,
+        combinedDiffSupported: false,
+      }),
+    ).toBe("uncommitted");
+    expect(
+      resolveWorkingDiffComparisonFromState(emptyState(), {
+        ...checkout,
+        isDirty: false,
+        combinedDiffSupported: false,
+      }),
+    ).toBe("base");
   });
 
   it("masks and expires stale selections for every workspace on the checkout", () => {
@@ -66,7 +83,7 @@ describe("working diff comparison", () => {
     });
 
     expect(resolveWorkingDiffComparisonFromState(state, { ...checkout, isDirty: false })).toBe(
-      "base",
+      LiveDiffComparison.All,
     );
     const expired = expireWorkingDiffComparisonsInState(state, {
       serverId: checkout.serverId,

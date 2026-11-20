@@ -85,9 +85,17 @@ export function selectWorkingDiffComparisonInState(
   };
 }
 
+export function defaultWorkingDiffComparison(input: {
+  isDirty: boolean;
+  combinedDiffSupported: boolean;
+}): CheckoutDiffComparison | LiveDiffComparison {
+  if (input.combinedDiffSupported) return LiveDiffComparison.All;
+  return input.isDirty ? "uncommitted" : "base";
+}
+
 export function resolveWorkingDiffComparisonFromState(
   state: WorkingDiffComparisonState,
-  input: WorkingDiffCheckoutIdentity & { isDirty: boolean },
+  input: WorkingDiffCheckoutIdentity & { isDirty: boolean; combinedDiffSupported?: boolean },
 ): WorkingDiffComparison {
   const override = state.overrides[workingDiffComparisonKey(input)];
   // Status can render before boundary expiry runs, so resolution must also mask a stale
@@ -100,7 +108,10 @@ export function resolveWorkingDiffComparisonFromState(
   ) {
     return override.comparison;
   }
-  return input.isDirty ? "uncommitted" : "base";
+  return defaultWorkingDiffComparison({
+    ...input,
+    combinedDiffSupported: input.combinedDiffSupported ?? true,
+  });
 }
 
 export function resolveCommitRangeFromState(

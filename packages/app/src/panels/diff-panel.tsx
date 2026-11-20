@@ -168,6 +168,8 @@ function ChangesPanel() {
           presentation={presentation}
           focusPath={target.kind === "working_diff" ? target.focusPath : undefined}
           focusRequestId={target.kind === "working_diff" ? target.focusRequestId : undefined}
+          focusLineStart={target.kind === "working_diff" ? target.focusLineStart : undefined}
+          focusLineEnd={target.kind === "working_diff" ? target.focusLineEnd : undefined}
           onSelectDiffFile={isTree ? handleSelectDiffFile : undefined}
           onOpenFile={handleOpenFile}
           onOpenToSide={isTree && openTargetToSide ? handleOpenDiffToSide : undefined}

@@ -141,7 +141,7 @@ function secondaryWorkspaceTabTargetsEqual(
     return workspaceFileLocationsEqual(left, right);
   }
   if (left.kind === "working_diff" && right.kind === "working_diff") {
-    return left.focusPath === right.focusPath && left.focusRequestId === right.focusRequestId;
+    return recordsShallowEqual({ ...left }, { ...right });
   }
   if (left.kind === "files" && right.kind === "files") {
     return true;
@@ -271,11 +271,18 @@ function normalizeFileTabTarget(
 function normalizeWorkingDiffTabTarget(
   value: Extract<WorkspaceTabTarget, { kind: "working_diff" }>,
 ): WorkspaceTabTarget | null {
-  const focusPath = trimNonEmpty(value.focusPath)?.replace(/\\/g, "/") ?? null;
+  const location = normalizeWorkspaceFileLocation({
+    path: value.focusPath ?? "",
+    lineStart: value.focusLineStart,
+    lineEnd: value.focusLineEnd,
+  });
+  const focusPath = location?.path;
   const focusRequestId = normalizePositiveInteger(value.focusRequestId);
   return {
     kind: "working_diff" as const,
     ...(focusPath ? { focusPath } : {}),
+    ...(location?.lineStart ? { focusLineStart: location.lineStart } : {}),
+    ...(location?.lineEnd ? { focusLineEnd: location.lineEnd } : {}),
     ...(focusRequestId ? { focusRequestId } : {}),
   };
 }

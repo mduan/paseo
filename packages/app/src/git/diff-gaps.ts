@@ -86,6 +86,21 @@ export function gapRangeToExpand(
   return { start: gap.start, end: gap.end };
 }
 
+export type DiffContextRange = Pick<DiffGap, "start" | "end">;
+
+export function diffContextRanges(input: {
+  file: ParsedDiffFile;
+  lineStart: number;
+  lineEnd: number;
+}): DiffContextRange[] {
+  return diffGaps(input.file)
+    .map((gap) => ({
+      start: Math.max(gap.start, input.lineStart - 3),
+      end: Math.min(gap.end, input.lineEnd + 4),
+    }))
+    .filter((range) => range.start < range.end);
+}
+
 /** Expansions are only valid while the hunks they sit between keep their positions. */
 export function diffHunkSignature(file: ParsedDiffFile): string {
   return file.hunks

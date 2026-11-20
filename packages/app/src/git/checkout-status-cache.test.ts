@@ -126,8 +126,8 @@ describe("fetchCheckoutStatus", () => {
 
     await fetchCheckoutStatus({ client, serverId, cwd });
 
-    expect(resolveWorkingDiffComparison({ serverId, cwd, isDirty: false })).toBe("base");
-    expect(resolveWorkingDiffComparison({ serverId, cwd, isDirty: true })).toBe("uncommitted");
+    expect(resolveWorkingDiffComparison({ serverId, cwd, isDirty: false })).toBe("all");
+    expect(resolveWorkingDiffComparison({ serverId, cwd, isDirty: true })).toBe("all");
   });
 });
 
@@ -296,7 +296,7 @@ describe("applyCheckoutStatusUpdateFromEvent", () => {
       message: checkoutStatusUpdate(checkoutStatus({ isDirty: true })),
     });
 
-    expect(resolveWorkingDiffComparison({ serverId, cwd, isDirty: true })).toBe("uncommitted");
+    expect(resolveWorkingDiffComparison({ serverId, cwd, isDirty: true })).toBe("all");
   });
 
   it("keeps a manual working-diff comparison while the pushed dirty state still matches", () => {

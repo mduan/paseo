@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { FileWarning, TriangleAlert } from "lucide-react-native";
@@ -56,12 +56,14 @@ export interface DiffComparisonRefs {
 export function LargeDiffGate({
   files,
   comparisonKey,
+  focusPath,
   refs,
   onShowDiff,
   children,
 }: {
   files: readonly DiffStatFile[];
   comparisonKey: string;
+  focusPath?: string;
   refs: DiffComparisonRefs;
   onShowDiff: () => void;
   children: ReactNode;
@@ -72,6 +74,10 @@ export function LargeDiffGate({
     setShownKey(comparisonKey);
     onShowDiff();
   }, [comparisonKey, onShowDiff]);
+  const hasFocusedFile = Boolean(focusPath);
+  useEffect(() => {
+    if (veryLarge && hasFocusedFile && shownKey !== comparisonKey) handleShowDiff();
+  }, [veryLarge, hasFocusedFile, shownKey, comparisonKey, handleShowDiff]);
   if (!veryLarge || shownKey === comparisonKey) return children;
   return <LargeDiffNotice files={files} refs={refs} onShowDiff={handleShowDiff} />;
 }

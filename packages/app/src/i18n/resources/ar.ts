@@ -516,6 +516,13 @@ export const ar: TranslationResources = {
   },
   workspace: {
     chatFileMenu: {
+      openDiff: "فتح الفرق",
+      diffRight: "فتح الفرق في الجزء الأيمن",
+      diffLeft: "فتح الفرق في الجزء الأيسر",
+      diffBottom: "فتح الفرق في الجزء السفلي",
+      diffTop: "فتح الفرق في الجزء العلوي",
+      diffExplorer: "فتح الفرق في الشريط الجانبي للمستكشف",
+
       explorer: "فتح في الشريط الجانبي للمستكشف",
       open: "فتح",
       right: "فتح في اللوحة اليمنى",
@@ -1031,6 +1038,7 @@ export const ar: TranslationResources = {
         },
       },
       diff: {
+        noChangesInFile: "لا توجد تغييرات في {{file}}",
         openChangesTab: "فتح علامة تبويب التغييرات",
         closeChangesTab: "إغلاق علامة تبويب التغييرات",
         jumpToFile: {

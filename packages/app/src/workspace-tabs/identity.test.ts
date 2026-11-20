@@ -61,6 +61,8 @@ describe("working diff tab identity", () => {
     kind: "working_diff" as const,
     focusPath: "src/example.ts",
     focusRequestId: 1,
+    focusLineStart: 12,
+    focusLineEnd: 20,
   };
 
   it("normalizes file focus navigation", () => {
@@ -76,6 +78,14 @@ describe("working diff tab identity", () => {
     expect(workspaceTabTargetsEqual(target, target)).toBe(true);
     expect(workspaceTabTargetsEqual(target, { ...target, focusPath: "src/other.ts" })).toBe(false);
     expect(workspaceTabTargetsEqual(target, { ...target, focusRequestId: 2 })).toBe(false);
+    expect(workspaceTabTargetsEqual(target, { ...target, focusLineEnd: 21 })).toBe(false);
+    expect(normalizeWorkspaceTabTarget({ ...target, focusLineStart: -1, focusLineEnd: 3 })).toEqual(
+      {
+        kind: "working_diff",
+        focusPath: target.focusPath,
+        focusRequestId: 1,
+      },
+    );
     const workingDiffId = buildDeterministicWorkspaceTabId(target);
     const otherFocusId = buildDeterministicWorkspaceTabId({
       ...target,

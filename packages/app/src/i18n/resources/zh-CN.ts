@@ -516,6 +516,13 @@ export const zhCN: TranslationResources = {
   },
   workspace: {
     chatFileMenu: {
+      openDiff: "打开差异",
+      diffRight: "在右侧面板打开差异",
+      diffLeft: "在左侧面板打开差异",
+      diffBottom: "在底部面板打开差异",
+      diffTop: "在顶部面板打开差异",
+      diffExplorer: "在资源管理器侧边栏打开差异",
+
       explorer: "在资源管理器侧栏中打开",
       open: "打开",
       right: "在右侧窗格中打开",
@@ -1023,6 +1030,7 @@ export const zhCN: TranslationResources = {
         },
       },
       diff: {
+        noChangesInFile: "{{file}} 中没有更改",
         openChangesTab: "打开“更改”标签页",
         closeChangesTab: "关闭“更改”标签页",
         jumpToFile: {

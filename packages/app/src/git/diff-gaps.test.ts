@@ -4,6 +4,7 @@ import {
   DiffGapDirection,
   applyDiffContextLines,
   diffGaps,
+  diffContextRanges,
   gapDirections,
   gapRangeToExpand,
 } from "./diff-gaps";
@@ -105,5 +106,21 @@ describe("gap expansion", () => {
     const expanded = applyDiffContextLines(file(), contextLines(63, 65));
     const hunk = buildNumberedDiffHunks(expanded)[1]!;
     expect(hunk.lines.at(-1)).toMatchObject({ oldLineNumber: 62, newLineNumber: 64 });
+  });
+});
+
+describe("citation context expansion", () => {
+  it("loads only the cited unchanged region and three surrounding lines", () => {
+    expect(diffContextRanges({ file: file(), lineStart: 40, lineEnd: 45 })).toEqual([
+      { start: 37, end: 49 },
+    ]);
+  });
+
+  it("splits a partially changed range across gaps and clamps to the file", () => {
+    expect(diffContextRanges({ file: file(), lineStart: 1, lineEnd: 100 })).toEqual([
+      { start: 1, end: 10 },
+      { start: 12, end: 61 },
+      { start: 63, end: 101 },
+    ]);
   });
 });

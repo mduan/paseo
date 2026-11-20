@@ -521,6 +521,13 @@ export const ru: TranslationResources = {
   },
   workspace: {
     chatFileMenu: {
+      openDiff: "Открыть изменения",
+      diffRight: "Открыть изменения в правой панели",
+      diffLeft: "Открыть изменения в левой панели",
+      diffBottom: "Открыть изменения в нижней панели",
+      diffTop: "Открыть изменения в верхней панели",
+      diffExplorer: "Открыть изменения в боковой панели Проводника",
+
       explorer: "Открыть в боковой панели проводника",
       open: "Открыть",
       right: "Открыть в правой панели",
@@ -1049,6 +1056,7 @@ export const ru: TranslationResources = {
         },
       },
       diff: {
+        noChangesInFile: "Нет изменений в {{file}}",
         openChangesTab: "Открыть вкладку «Изменения»",
         closeChangesTab: "Закрыть вкладку «Изменения»",
         jumpToFile: {

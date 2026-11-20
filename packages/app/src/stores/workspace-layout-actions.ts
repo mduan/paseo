@@ -1462,7 +1462,16 @@ export function createTabInLayout(input: CreateTabInLayoutInput): OpenTabInLayou
 
 /** Reveals an equivalent target, or creates it when absent. */
 export function revealTargetInLayout(input: CreateTabInLayoutInput): OpenTabInLayoutResult | null {
-  const existingTab = findExistingTabForTarget(asInternalLayout(input.layout).root, input.target);
+  const root = asInternalLayout(input.layout).root;
+  const requestedPane =
+    input.placement.mode === "pane" ? findPaneById(root, input.placement.paneId) : null;
+  const localDiff =
+    input.target.kind === "working_diff" && requestedPane
+      ? collectAllTabs(root).find(
+          (tab) => requestedPane.tabIds.includes(tab.tabId) && tab.target.kind === "working_diff",
+        )
+      : null;
+  const existingTab = localDiff ?? findExistingTabForTarget(root, input.target);
   if (existingTab) {
     return {
       tabId: existingTab.tabId,

@@ -1,7 +1,7 @@
 import { useState, type PropsWithChildren } from "react";
 import type { ViewStyle } from "react-native";
 import { withUnistyles } from "react-native-unistyles";
-import { Columns2, Copy, File, FolderOpen, FolderSearch, Rows2 } from "lucide-react-native";
+import { Columns2, Copy, Diff, File, FolderOpen, FolderSearch, Rows2 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import {
   ContextMenu,
@@ -17,12 +17,16 @@ import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import { FilePaneAxis, resolveFilePanePlacement } from "@/workspace/file-open/pane";
 import type { Theme } from "@/styles/theme";
-import { normalizeInlinePathTarget, type InlinePathTarget } from "./parse";
+import { fileLinkDiffPath, normalizeInlinePathTarget, type InlinePathTarget } from "./parse";
 import { useAssistantFileLinkResolverContext } from "./provider";
 import type { AssistantFileLinkSource } from "./resolver";
 import { useRevealInFileManager } from "@/workspace/open-in-file-manager/reveal";
 import { useStableEvent } from "@/hooks/use-stable-event";
 
+import { openChatDiff } from "@/workspace-tabs/open-supporting-view";
+import { TurnDiffOpenLocation } from "@/hooks/use-settings/storage";
+
+const ThemedDiff = withUnistyles(Diff);
 const ThemedFile = withUnistyles(File);
 const ThemedColumns = withUnistyles(Columns2);
 const ThemedRows = withUnistyles(Rows2);
@@ -31,6 +35,7 @@ const ThemedFolderOpen = withUnistyles(FolderOpen);
 const ThemedFolderSearch = withUnistyles(FolderSearch);
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 const triggerStyle: ViewStyle = { display: "contents" as ViewStyle["display"] };
+const diffIcon = <ThemedDiff size={16} uniProps={mutedColorMapping} />;
 const openIcon = <ThemedFile size={16} uniProps={mutedColorMapping} />;
 const horizontalIcon = <ThemedColumns size={16} uniProps={mutedColorMapping} />;
 const verticalIcon = <ThemedRows size={16} uniProps={mutedColorMapping} />;
@@ -76,6 +81,8 @@ function FileLinkMenuContent({
   const normalized = target ? normalizeInlinePathTarget(target.path, workspaceRoot) : undefined;
   const filePath = normalized?.file;
   const path = filePath ?? normalized?.directory;
+  const diffPath =
+    target && workspaceRoot ? fileLinkDiffPath({ path: target.path, workspaceRoot }) : undefined;
   const workspaceKey = buildWorkspaceTabPersistenceKey({
     serverId: pane.serverId,
     workspaceId: pane.workspaceId,
@@ -108,6 +115,22 @@ function FileLinkMenuContent({
   }
   const openHorizontal = useStableEvent(() => openInPane(FilePaneAxis.Horizontal));
   const openVertical = useStableEvent(() => openInPane(FilePaneAxis.Vertical));
+  const openDiff = useStableEvent((destination: TurnDiffOpenLocation) => {
+    if (!diffPath || !target) return;
+    openChatDiff({
+      isCompact,
+      workspaceKey,
+      sourceTabId: pane.tabId,
+      destination,
+      target: {
+        kind: "working_diff",
+        focusPath: diffPath,
+        focusLineStart: target.lineStart,
+        focusLineEnd: target.lineEnd,
+        focusRequestId: Date.now(),
+      },
+    });
+  });
   const copyPath = useStableEvent(() => {
     if (path) void pane.copyFilePath(path);
   });
@@ -141,6 +164,14 @@ function FileLinkMenuContent({
             {t(`workspace.chatFileMenu.${vertical?.position ?? "bottom"}`)}
           </ContextMenuItem>
         </>
+      ) : null}
+      {diffPath ? (
+        <FileLinkDiffMenuItems
+          isCompact={isCompact}
+          horizontal={horizontal}
+          vertical={vertical}
+          onOpen={openDiff}
+        />
       ) : null}
       <ContextMenuSeparator testID="assistant-file-link-open-separator" />
       <ContextMenuItem
@@ -177,5 +208,64 @@ function FileLinkMenuContent({
         </ContextMenuLabel>
       ) : null}
     </ContextMenuContent>
+  );
+}
+
+type FileLinkDiffMenuItemsProps = Readonly<{
+  isCompact: boolean;
+  horizontal: ReturnType<typeof resolveFilePanePlacement>;
+  vertical: ReturnType<typeof resolveFilePanePlacement>;
+  onOpen: (destination: TurnDiffOpenLocation) => void;
+}>;
+
+function FileLinkDiffMenuItems({
+  isCompact,
+  horizontal,
+  vertical,
+  onOpen,
+}: FileLinkDiffMenuItemsProps) {
+  const { t } = useTranslation();
+  const openDiffMain = useStableEvent(() => onOpen(TurnDiffOpenLocation.Main));
+  const openDiffHorizontal = useStableEvent(() => onOpen(TurnDiffOpenLocation.Horizontal));
+  const openDiffVertical = useStableEvent(() => onOpen(TurnDiffOpenLocation.Vertical));
+  const openDiffExplorer = useStableEvent(() => onOpen(TurnDiffOpenLocation.Explorer));
+  return (
+    <>
+      <ContextMenuSeparator testID="assistant-file-link-diff-separator" />
+      <ContextMenuItem
+        leading={diffIcon}
+        onSelect={openDiffMain}
+        testID="assistant-file-link-open-diff"
+      >
+        {t("workspace.chatFileMenu.openDiff")}
+      </ContextMenuItem>
+      {!isCompact ? (
+        <>
+          <ContextMenuItem
+            leading={horizontalIcon}
+            disabled={!horizontal}
+            onSelect={openDiffHorizontal}
+            testID="assistant-file-link-open-diff-horizontal"
+          >
+            {t(`workspace.chatFileMenu.diff${horizontal?.position === "left" ? "Left" : "Right"}`)}
+          </ContextMenuItem>
+          <ContextMenuItem
+            leading={verticalIcon}
+            disabled={!vertical}
+            onSelect={openDiffVertical}
+            testID="assistant-file-link-open-diff-vertical"
+          >
+            {t(`workspace.chatFileMenu.diff${vertical?.position === "top" ? "Top" : "Bottom"}`)}
+          </ContextMenuItem>
+          <ContextMenuItem
+            leading={revealIcon}
+            onSelect={openDiffExplorer}
+            testID="assistant-file-link-open-diff-explorer"
+          >
+            {t("workspace.chatFileMenu.diffExplorer")}
+          </ContextMenuItem>
+        </>
+      ) : null}
+    </>
   );
 }

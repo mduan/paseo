@@ -521,6 +521,13 @@ export const ja: TranslationResources = {
   },
   workspace: {
     chatFileMenu: {
+      openDiff: "差分を開く",
+      diffRight: "右のペインで差分を開く",
+      diffLeft: "左のペインで差分を開く",
+      diffBottom: "下のペインで差分を開く",
+      diffTop: "上のペインで差分を開く",
+      diffExplorer: "エクスプローラーのサイドバーで差分を開く",
+
       explorer: "エクスプローラーサイドバーで開く",
       open: "開く",
       right: "右のペインで開く",
@@ -1044,6 +1051,7 @@ export const ja: TranslationResources = {
         },
       },
       diff: {
+        noChangesInFile: "{{file}} に変更はありません",
         openChangesTab: "変更タブを開く",
         closeChangesTab: "変更タブを閉じる",
         jumpToFile: {

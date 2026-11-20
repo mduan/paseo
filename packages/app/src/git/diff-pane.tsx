@@ -1,3 +1,5 @@
+import { useDiffFocus } from "./diff-document/use-focus";
+import { latestDiffFocus, type DiffFocusRequest } from "./diff-document/focus";
 import { CheckoutDiffHistoryStatus } from "@getpaseo/protocol/messages";
 import { useState, useCallback, useMemo, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -208,6 +210,8 @@ interface ChangesSurfaceProps {
   enabled?: boolean;
   presentation?: ChangesPresentation;
   focusPath?: string;
+  focusLineStart?: number;
+  focusLineEnd?: number;
   focusRequestId?: number;
   onOpenFile?: (path: string) => void;
   onOpenToSide?: (path: string) => void;
@@ -1363,6 +1367,8 @@ export function ChangesSurface({
   enabled,
   presentation = "combined",
   focusPath,
+  focusLineStart,
+  focusLineEnd,
   focusRequestId,
   onOpenFile,
   onOpenToSide,
@@ -1458,6 +1464,7 @@ export function ChangesSurface({
     reviewActions,
     commentsCapabilityMissing,
     onExpandGap,
+    onExpandRange,
     deferredFileLoads,
     onLoadDeferredFile,
     snapshot,
@@ -1547,19 +1554,23 @@ export function ChangesSurface({
     [client, cwd, t, toast],
   );
   const onRevertPath = useDiscardChangesAction({ serverId, cwd, diffMode });
-  const [localFocusRequest, setLocalFocusRequest] = useState<{
-    path: string;
-    revision: number;
-  } | null>(null);
+  const [localFocusRequest, setLocalFocusRequest] = useState<DiffFocusRequest | null>(null);
   const externalFocusRequest = useMemo(
-    () => (focusPath ? { path: focusPath, revision: focusRequestId ?? 0 } : null),
-    [focusPath, focusRequestId],
+    () =>
+      focusPath
+        ? {
+            path: focusPath,
+            lineStart: focusLineStart,
+            lineEnd: focusLineEnd,
+            revision: focusRequestId ?? 0,
+          }
+        : null,
+    [focusPath, focusLineStart, focusLineEnd, focusRequestId],
   );
-  const documentFocusRequest =
-    localFocusRequest &&
-    (!externalFocusRequest || localFocusRequest.revision >= externalFocusRequest.revision)
-      ? localFocusRequest
-      : externalFocusRequest;
+  const documentFocusRequest = latestDiffFocus({
+    local: localFocusRequest,
+    external: externalFocusRequest,
+  });
   const handleSelectTreeFile = useCallback(
     (path: string) => {
       if (presentation === "tree" && onSelectDiffFile) {
@@ -1573,12 +1584,24 @@ export function ChangesSurface({
     },
     [onSelectDiffFile, presentation],
   );
+  const preparedFocus = useDiffFocus({
+    focus: documentFocusRequest,
+    files,
+    isLoading: isStatusLoading || isDiffLoading,
+    error: Boolean(diffPayloadError || statusErrorMessage || diffTooLarge),
+    onExpandRange,
+    deferredFileLoads,
+    onLoadDeferredFile,
+  });
   const workingMode = useMemo(
     () => ({
       kind: "working" as const,
       reviewActions,
-      focusPath: documentFocusRequest?.path,
-      focusRequestId: documentFocusRequest?.revision,
+      focusPath: preparedFocus.focusPath,
+      focusRequestId: preparedFocus.focusRequestId,
+      focusLineStart: preparedFocus.focusLineStart,
+      focusLineEnd: preparedFocus.focusLineEnd,
+      focusPending: preparedFocus.focusPending,
       workspaceFileDragScope: workspaceId ? { serverId, workspaceId } : undefined,
       onOpenFile,
       onOpenToSide,
@@ -1593,8 +1616,11 @@ export function ChangesSurface({
     }),
     [
       reviewActions,
-      documentFocusRequest?.path,
-      documentFocusRequest?.revision,
+      preparedFocus.focusPath,
+      preparedFocus.focusRequestId,
+      preparedFocus.focusLineStart,
+      preparedFocus.focusLineEnd,
+      preparedFocus.focusPending,
       serverId,
       workspaceId,
       onOpenFile,
@@ -1690,6 +1716,7 @@ export function ChangesSurface({
       <LargeDiffGate
         files={files}
         comparisonKey={comparisonKey}
+        focusPath={preparedFocus.focusPath}
         refs={comparisonRefs}
         onShowDiff={handleCollapseAllFiles}
       >

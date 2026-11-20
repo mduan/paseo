@@ -1,3 +1,4 @@
+import { resolveDiffFocusInModel } from "./focus";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ViewStyle } from "react-native";
@@ -239,13 +240,21 @@ export function DiffSurface(props: DiffSurfaceProps) {
     viewport.height,
     workspaceCache,
   ]);
+  const documentFocus = useMemo(
+    () => (props.mode.kind === "working" ? resolveDiffFocusInModel(model, props.mode) : undefined),
+    [model, props.mode],
+  );
   modelRef.current = model;
   const lineHighlight = useMemo(
     () => resolveLineHighlight(model, reviewActions?.highlight),
     [model, reviewActions?.highlight],
   );
+  const focusHighlight = useMemo(
+    () => resolveLineHighlight(model, documentFocus?.range),
+    [model, documentFocus?.range],
+  );
   const lineHighlightRef = useRef(lineHighlight);
-  lineHighlightRef.current = lineHighlight;
+  lineHighlightRef.current = lineHighlight ?? focusHighlight;
 
   const paintStickyHeaderPool = useCallback(
     (currentModel: ReturnType<typeof buildDiffDocumentModel>, scrollTop: number) => {
@@ -516,7 +525,7 @@ export function DiffSurface(props: DiffSurfaceProps) {
   }, [model, paintStickyHeaderPool, schedulePaint, updateInteractionFiles]);
   useLayoutEffect(() => {
     schedulePaint();
-  }, [lineHighlight, schedulePaint]);
+  }, [lineHighlight, focusHighlight, schedulePaint]);
   useEffect(
     () => () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
@@ -530,18 +539,34 @@ export function DiffSurface(props: DiffSurfaceProps) {
   const collapsedFilePaths = props.collapsedFilePaths;
   const onToggleFile = props.onToggleFile;
   useEffect(() => {
-    if (mode.kind !== "working") return;
-    const focusPath = mode.focusPath;
-    if (!focusPath) return;
-    const requestKey = `${mode.focusRequestId ?? "initial"}:${focusPath}`;
+    if (mode.kind !== "working" || mode.focusPending || !mode.focusPath) return;
+    if (viewport.width <= 0 || viewport.height <= 0) return;
+    const requestKey = JSON.stringify([
+      mode.focusRequestId,
+      mode.focusPath,
+      mode.focusLineStart,
+      mode.focusLineEnd,
+    ]);
     if (consumedFocusRef.current === requestKey) return;
-    if (collapsedFilePaths.has(focusPath)) onToggleFile(focusPath);
-    const file = model.files.find((entry) => entry.path === focusPath);
-    if (file && scrollRef.current) {
-      scrollRef.current.scrollTop = file.top;
+    if (collapsedFilePaths.has(mode.focusPath)) {
+      onToggleFile(mode.focusPath);
+      return;
+    }
+    if (documentFocus && scrollRef.current) {
+      scrollRef.current.scrollTop = documentFocus.top;
+      scrollTopRef.current = documentFocus.top;
+      schedulePaint();
       consumedFocusRef.current = requestKey;
     }
-  }, [collapsedFilePaths, mode, model.files, onToggleFile]);
+  }, [
+    collapsedFilePaths,
+    mode,
+    documentFocus,
+    onToggleFile,
+    viewport.width,
+    viewport.height,
+    schedulePaint,
+  ]);
 
   const documentPointAt = useCallback((clientX: number, clientY: number) => {
     const root = rootRef.current;

@@ -14,6 +14,8 @@ export interface WorkspaceDraftTabSetup {
 export interface WorkspaceWorkingDiffTabTarget {
   kind: "working_diff";
   focusPath?: string;
+  focusLineStart?: number;
+  focusLineEnd?: number;
   focusRequestId?: number;
 }
 
