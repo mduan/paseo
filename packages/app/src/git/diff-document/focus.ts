@@ -42,7 +42,7 @@ export function resolveDiffFocusInModel(model: DiffDocumentModel, mode: WorkingD
   const endLine = mode.focusLineEnd ?? mode.focusLineStart;
   let start: ReviewLineRange["end"] | undefined;
   let end: ReviewLineRange["end"] | undefined;
-  let top = file.top;
+  let startIndex = file.rowStart;
   for (let index = file.rowStart; index < file.rowEnd; index += 1) {
     const row = model.rows[index];
     if (row.kind !== "line") continue;
@@ -51,13 +51,40 @@ export function resolveDiffFocusInModel(model: DiffDocumentModel, mode: WorkingD
       if (!target || target.side !== side) continue;
       if (target.lineNumber === mode.focusLineStart) {
         start = target;
-        top = Math.max(file.top, row.top - file.headerHeight);
+        startIndex = index;
       }
       if (target.lineNumber === endLine) end = target;
     }
   }
   if (!start || !end) return { top: file.top };
-  return { top, range: { start, end } };
+  return { top: focusScrollTop(model, file, startIndex), range: { start, end } };
+}
+
+const FOCUS_CONTEXT_ROWS = 3;
+// ponytail: a row cap instead of a viewport fraction keeps a long change from pushing the cited line off screen.
+const FOCUS_MAX_CHANGE_ROWS = 12;
+
+const isChangeRow = (row: DiffDocumentModel["rows"][number]) =>
+  row.kind === "line" && row.cells.some((cell) => cell?.type === "add" || cell?.type === "remove");
+
+/** Scrolls so the cited line's change, plus a few rows of context, sits above it. */
+function focusScrollTop(
+  model: DiffDocumentModel,
+  file: DiffDocumentModel["files"][number],
+  index: number,
+): number {
+  let anchor = index;
+  if (isChangeRow(model.rows[index])) {
+    while (
+      anchor > file.rowStart &&
+      index - anchor < FOCUS_MAX_CHANGE_ROWS &&
+      isChangeRow(model.rows[anchor - 1])
+    ) {
+      anchor -= 1;
+    }
+  }
+  anchor = Math.max(file.rowStart, anchor - FOCUS_CONTEXT_ROWS);
+  return Math.max(file.top, model.rows[anchor].top - file.headerHeight);
 }
 
 export function latestDiffFocus(input: {

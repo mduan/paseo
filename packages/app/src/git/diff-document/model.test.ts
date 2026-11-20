@@ -21,9 +21,12 @@ import {
   reviewGeometryKey,
   shouldApplyRelayoutScroll,
 } from "./model";
-import type { BuildDiffDocumentModelInput, TextMeasurer } from "./types";
+import type { BuildDiffDocumentModelInput, DiffRow, TextMeasurer } from "./types";
 import { DiffGapDirection } from "@/git/diff-gaps";
 import type { ReviewableDiffTarget } from "@/utils/diff-layout";
+
+const isRemovedRow = (row: DiffRow) =>
+  row.kind === "line" && row.cells.some((cell) => cell?.type === "remove");
 
 const measurer: TextMeasurer = { measure: (text) => Array.from(text).length * 10 };
 
@@ -950,6 +953,40 @@ describe("file link diff targets", () => {
         lineEnd: 8,
       },
     );
+  });
+
+  it("scrolls the cited line's change and a few context rows into view above it", () => {
+    const context = Array.from({ length: 6 }, (_, index) => ({
+      type: "context" as const,
+      content: `line ${index + 1}`,
+    }));
+    const source: ParsedDiffFile = {
+      ...file(),
+      hunks: [
+        {
+          oldStart: 1,
+          oldCount: 7,
+          newStart: 1,
+          newCount: 7,
+          lines: [
+            { type: "header", content: "@@ -1,7 +1,7 @@" },
+            ...context,
+            { type: "remove", content: "old seven" },
+            { type: "add", content: "new seven" },
+          ],
+        },
+      ],
+    };
+    const model = buildDiffDocumentModel(input({ files: [source] }));
+    const fileModel = model.files[0]!;
+    const rows = model.rows.slice(fileModel.rowStart, fileModel.rowEnd);
+    const removedIndex = rows.findIndex(isRemovedRow);
+    const target = resolveDiffFocusInModel(model, {
+      kind: "working",
+      focusPath: source.path,
+      focusLineStart: 7,
+    });
+    expect(target?.top).toBe(rows[removedIndex - 3]!.top - fileModel.headerHeight);
   });
 
   it.each(["binary", "too_large"] as const)("focuses only the file for %s", (status) => {
