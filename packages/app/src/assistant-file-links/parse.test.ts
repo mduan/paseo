@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyAssistantFileLink,
+  fileLinkDiffPath,
   normalizeInlinePathTarget,
   parseAssistantFileLink,
   parseFileProtocolUrl,
@@ -467,5 +468,20 @@ describe("normalizeInlinePathTarget", () => {
     ).toEqual({
       directory: "packages/app",
     });
+  });
+});
+
+describe("file link diff menu availability", () => {
+  it.each([
+    ["/repo/src/app.ts", "src/app.ts"],
+    ["src/app.ts", "src/app.ts"],
+    ["/repo/src/", undefined],
+    ["/repo", undefined],
+    ["/elsewhere/app.ts", undefined],
+    ["/repo-other/app.ts", undefined],
+    ["../app.ts", undefined],
+    ["~/app.ts", undefined],
+  ])("shows diff rows only for a workspace file: %s", (path, expected) => {
+    expect(fileLinkDiffPath({ path, workspaceRoot: "/repo" })).toBe(expected);
   });
 });

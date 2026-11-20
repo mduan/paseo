@@ -785,7 +785,7 @@ describe("workspace-layout-store tree transforms", () => {
 });
 
 describe("workspace-layout-store actions", () => {
-  it("creates duplicate Changes instances while reveal keeps the first instance", () => {
+  it("reuses the pane’s Changes instance even for explicit new opens", () => {
     const workspaceKey = createWorkspaceKey();
     const store = workspaceLayoutStore.getState();
     const first = store.openTab({
@@ -799,12 +799,12 @@ describe("workspace-layout-store actions", () => {
       intent: "new",
     });
 
-    expect(first).not.toBe(second);
+    expect(first).toBe(second);
     expect(
       collectAllTabs(workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey].root).filter(
         (tab) => tab.target.kind === "working_diff",
       ),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
 
     expect(
       store.openTab({
@@ -901,10 +901,12 @@ describe("workspace-layout-store actions", () => {
       target: { kind: "working_diff" },
       intent: "new",
     })!;
+    const paneId = store.ensureSidePane(workspaceKey)!;
     const second = store.openTab({
       workspaceKey: workspaceKey,
       target: { kind: "working_diff" },
       intent: "new",
+      placement: { mode: "pane", paneId },
     })!;
     const changed: ChangesState = {
       treeVisible: true,
@@ -1102,6 +1104,7 @@ describe("workspace-layout-store actions", () => {
       hiddenAgentIdsByWorkspace: {},
       focusRestorationByWorkspace: {},
       explorerSidebarPaneIdByWorkspace: {},
+      sidePaneIdByWorkspace: {},
     });
   });
 
@@ -1395,9 +1398,13 @@ describe("workspace-layout-store actions", () => {
     const first = source
       .getState()
       .openTab({ workspaceKey: workspaceKey, target: { kind: "working_diff" }, intent: "new" })!;
-    const second = source
-      .getState()
-      .openTab({ workspaceKey: workspaceKey, target: { kind: "working_diff" }, intent: "new" })!;
+    const paneId = source.getState().ensureSidePane(workspaceKey)!;
+    const second = source.getState().openTab({
+      workspaceKey: workspaceKey,
+      target: { kind: "working_diff" },
+      intent: "new",
+      placement: { mode: "pane", paneId },
+    })!;
     const firstState: ChangesState = {
       treeVisible: true,
       treeWidth: 320,
@@ -1416,12 +1423,15 @@ describe("workspace-layout-store actions", () => {
       const persisted = await AsyncStorage.getItem("workspace-layout-state");
       expect(persisted).not.toBeNull();
       const root = JSON.parse(persisted ?? "{}").state.layoutByWorkspace[workspaceKey].root;
-      expect(collectTabIds(root)).toEqual([first, second, "files", "changes_tree"]);
+      expect(collectTabIds(root).sort()).toEqual([first, second, "files", "changes_tree"].sort());
     });
 
     const restored = createWorkspaceLayoutStore(createDeterministicWorkspaceLayoutIds());
     await restored.persist.rehydrate();
-    const tabs = collectAllTabs(restored.getState().layoutByWorkspace[workspaceKey].root);
+    const restoredLayout = restored.getState().layoutByWorkspace[workspaceKey];
+    const tabs = collectAllTabs(restoredLayout.root);
+    expect(findPaneContainingTab(restoredLayout.root, first)?.id).toBe("main");
+    expect(findPaneContainingTab(restoredLayout.root, second)?.id).toBe(paneId);
     expect(tabs.find((tab) => tab.tabId === first)?.state).toEqual(firstState);
     expect(tabs.find((tab) => tab.tabId === second)?.state).toEqual(secondState);
   });
@@ -1746,21 +1756,20 @@ describe("workspace-layout-store actions", () => {
     expect(layout.focusedPaneId).toBe("main");
   });
 
-  it.each([
-    { kind: "file", path: "src/app.ts" } as const,
-    { kind: "working_diff" } as const,
-    { kind: "commit_diff", sha: "abc1234" } as const,
-  ])("allows $kind tabs to move into Explorer", (target) => {
-    const workspaceKey = createWorkspaceKey();
-    const store = workspaceLayoutStore.getState();
-    const tabId = store.openTab({ workspaceKey, target, intent: "reveal" });
+  it.each([{ kind: "file", path: "src/app.ts" } as const, { kind: "working_diff" } as const])(
+    "allows $kind tabs to move into Explorer",
+    (target) => {
+      const workspaceKey = createWorkspaceKey();
+      const store = workspaceLayoutStore.getState();
+      const tabId = store.openTab({ workspaceKey, target, intent: "reveal" });
 
-    store.showExplorerSidebar(workspaceKey);
-    store.moveTabToPane(workspaceKey, tabId as string, "explorer");
+      store.showExplorerSidebar(workspaceKey);
+      store.moveTabToPane(workspaceKey, tabId as string, "explorer");
 
-    const layout = workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
-    expect(findPaneContainingTab(layout.root, tabId as string)?.id).toBe("explorer");
-  });
+      const layout = workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
+      expect(findPaneContainingTab(layout.root, tabId as string)?.id).toBe("explorer");
+    },
+  );
 
   it("keeps reconcile auto-opened agents out of the focused explorer pane", () => {
     const workspaceKey = createWorkspaceKey();
@@ -3110,7 +3119,7 @@ describe("workspace-layout-store actions", () => {
     ]);
   });
 
-  it("persists working diff tabs while stripping commit diff tabs", () => {
+  it("persists working diff tabs while stripping ephemeral turn diff tabs", () => {
     const workspaceKey = createWorkspaceKey();
     const store = workspaceLayoutStore.getState();
 
@@ -3124,7 +3133,7 @@ describe("workspace-layout-store actions", () => {
     });
     store.openTab({
       workspaceKey: workspaceKey,
-      target: { kind: "commit_diff", sha: "abc123" },
+      target: { kind: "turn_diff", agentId: "agent-1", turnId: "turn-1" },
       intent: "reveal",
     });
 
@@ -4221,7 +4230,7 @@ describe("workspace-layout-store actions", () => {
       intent: "reveal",
       placement: { mode: "pane", paneId },
     }) as string;
-    store.openTab({
+    const diffTabId = store.openTab({
       workspaceKey: workspaceKey,
       target: { kind: "working_diff" },
       intent: "reveal",
@@ -4232,7 +4241,7 @@ describe("workspace-layout-store actions", () => {
 
     const layout = workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
     expect(findPaneById(layout.root, paneId)?.hidden).toBeUndefined();
-    expect(findPaneById(layout.root, paneId)?.tabIds).toEqual(["changes_tree", "working_diff"]);
+    expect(findPaneById(layout.root, paneId)?.tabIds).toEqual(["changes_tree", diffTabId]);
   });
 
   it("closing Files keeps Changes on screen without removing the final ordinary pane", () => {
@@ -4276,14 +4285,14 @@ describe("workspace-layout-store actions", () => {
     const explorerSidebarPaneId = store.showExplorerSidebar(workspaceKey) as string;
     const changesTabId = store.openTab({
       workspaceKey: workspaceKey,
-      target: { kind: "working_diff" },
+      target: { kind: "file", path: "src/a.ts" },
       intent: "reveal",
       placement: { mode: "pane", paneId: explorerSidebarPaneId },
     });
 
     const reopened = store.openTab({
       workspaceKey: workspaceKey,
-      target: { kind: "working_diff" },
+      target: { kind: "file", path: "src/a.ts" },
       intent: "reveal",
       placement: { mode: "pane", paneId: "main" },
     });
@@ -4325,7 +4334,7 @@ describe("workspace-layout-store actions", () => {
     expect(findPaneContainingTab(layout.root, fileTabId)?.id).toBe("main");
     expect(layout.focusedPaneId).toBe("main");
   });
-  it("leaves the default tabs in Explorer when content is claimed by main", () => {
+  it("keeps the Explorer Diff when another Diff opens in main", () => {
     const workspaceKey = createWorkspaceKey();
     const store = workspaceLayoutStore.getState();
     store.openTab({
@@ -4349,9 +4358,9 @@ describe("workspace-layout-store actions", () => {
     });
 
     const layout = workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
-    expect(findPaneContainingTab(layout.root, changesTabId)?.id).toBe("main");
+    expect(findPaneContainingTab(layout.root, changesTabId)?.id).toBe(paneId);
     const sidePane = findPaneById(layout.root, paneId);
-    expect(sidePane?.tabIds).toEqual(["files", "changes_tree"]);
+    expect(sidePane?.tabIds).toEqual(["files", "changes_tree", changesTabId]);
     expect(findPaneById(layout.root, paneId)?.hidden).toBeUndefined();
   });
   it("keeps the final ordinary pane when Explorer is visible", () => {
@@ -4434,4 +4443,121 @@ it("persists the once-only PR add after closing, and clears it when purging the 
   restored.getState().purgeWorkspace(workspaceKey);
   expect(restored.getState().pullRequestTabAutoOpenedByWorkspace[workspaceKey]).toBeUndefined();
   expect(restored.getState().autoOpenPullRequestTab(workspaceKey, placement)).toBe("pull_request");
+});
+
+describe("pane-local Diff opens", () => {
+  beforeEach(() => {
+    workspaceLayoutIds.reset();
+    workspaceLayoutStore.setState(workspaceLayoutStore.getInitialState());
+  });
+  it.each(["new", "reveal", "background"] as const)(
+    "creates and reuses Diff instances per pane for %s opens",
+    (intent) => {
+      const workspaceKey = createWorkspaceKey();
+      const store = workspaceLayoutStore.getState();
+      const first = store.openTab({
+        workspaceKey,
+        target: { kind: "working_diff", focusPath: "first.ts" },
+        intent,
+      })!;
+      const paneId = store.ensureSidePane(workspaceKey)!;
+      const second = store.openTab({
+        workspaceKey,
+        target: { kind: "working_diff", focusPath: "second.ts" },
+        intent,
+        placement: { mode: "prefer", paneId },
+      })!;
+      const target = {
+        kind: "working_diff" as const,
+        focusPath: "third.ts",
+        focusRequestId: 3,
+        focusLineStart: 12,
+      };
+      expect(
+        store.openTab({ workspaceKey, target, intent, placement: { mode: "pane", paneId } }),
+      ).toBe(second);
+      const layout = workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
+      expect(first).not.toBe(second);
+      expect(findPaneContainingTab(layout.root, first)?.id).toBe("main");
+      expect(findPaneContainingTab(layout.root, second)?.id).toBe(paneId);
+      const diffs = collectAllTabs(layout.root).filter((tab) => tab.target.kind === "working_diff");
+      expect(diffs).toHaveLength(2);
+      expect(diffs.find((tab) => tab.tabId === first)?.target).toEqual({
+        kind: "working_diff",
+        focusPath: "first.ts",
+      });
+      expect(diffs.find((tab) => tab.tabId === second)?.target).toEqual(target);
+    },
+  );
+
+  it("reuses a persisted legacy Diff id and never moves it across panes", () => {
+    const workspaceKey = createWorkspaceKey();
+    const restored = normalizeLayout({
+      root: {
+        kind: "pane",
+        pane: {
+          id: "main",
+          tabIds: ["working_diff"],
+          focusedTabId: "working_diff",
+          tabs: [{ tabId: "working_diff", target: { kind: "working_diff" }, createdAt: 1 }],
+        },
+      },
+      focusedPaneId: "main",
+    });
+    workspaceLayoutStore.setState({ layoutByWorkspace: { [workspaceKey]: restored } });
+    const store = workspaceLayoutStore.getState();
+    expect(
+      store.openTab({
+        workspaceKey,
+        target: { kind: "working_diff", focusPath: "a.ts" },
+        intent: "reveal",
+      }),
+    ).toBe("working_diff");
+    const paneId = store.ensureSidePane(workspaceKey)!;
+    const second = store.openTab({
+      workspaceKey,
+      target: { kind: "working_diff" },
+      intent: "reveal",
+      placement: { mode: "pane", paneId },
+    });
+    expect(second).not.toBe("working_diff");
+    expect(
+      findPaneContainingTab(
+        workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey].root,
+        "working_diff",
+      )?.id,
+    ).toBe("main");
+  });
+
+  it.each(["main", "explorer"])(
+    "reuses the %s pane's Diff when its launcher replaces a New tab",
+    (paneId) => {
+      const workspaceKey = createWorkspaceKey();
+      const store = workspaceLayoutStore.getState();
+      store.showExplorerSidebar(workspaceKey);
+      const diff = store.openTab({
+        workspaceKey,
+        target: { kind: "working_diff" },
+        placement: { mode: "pane", paneId },
+        intent: "reveal",
+      });
+      const launcher = store.openTab({
+        workspaceKey,
+        target: { kind: "new_tab" },
+        intent: "new",
+        placement: { mode: "pane", paneId },
+      })!;
+      expect(
+        store.replaceTab(workspaceKey, launcher, { kind: "working_diff", focusPath: "a.ts" }),
+      ).toBe(diff);
+      const tabs = collectAllTabs(
+        workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey].root,
+      );
+      expect(tabs.filter((tab) => tab.target.kind === "working_diff")).toHaveLength(1);
+      expect(tabs.some((tab) => tab.tabId === launcher)).toBe(false);
+      expect(workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey].focusedPaneId).toBe(
+        "main",
+      );
+    },
+  );
 });

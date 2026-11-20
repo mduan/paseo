@@ -1,6 +1,7 @@
 import { describe, expect, it, test } from "vitest";
 import {
   buildDeterministicWorkspaceTabId,
+  createWorkspaceTabId,
   normalizeWorkspaceTabTarget,
   workspaceTabTargetsEqual,
 } from "./identity";
@@ -61,6 +62,8 @@ describe("working diff tab identity", () => {
     kind: "working_diff" as const,
     focusPath: "src/example.ts",
     focusRequestId: 1,
+    focusLineStart: 12,
+    focusLineEnd: 20,
   };
 
   it("normalizes file focus navigation", () => {
@@ -76,19 +79,20 @@ describe("working diff tab identity", () => {
     expect(workspaceTabTargetsEqual(target, target)).toBe(true);
     expect(workspaceTabTargetsEqual(target, { ...target, focusPath: "src/other.ts" })).toBe(false);
     expect(workspaceTabTargetsEqual(target, { ...target, focusRequestId: 2 })).toBe(false);
-    const workingDiffId = buildDeterministicWorkspaceTabId(target);
-    const otherFocusId = buildDeterministicWorkspaceTabId({
-      ...target,
-      focusPath: "src/other.ts",
-    });
-    const fileId = buildDeterministicWorkspaceTabId({
-      kind: "file",
-      path: target.focusPath,
-    });
-
-    expect(workingDiffId).toBe("working_diff");
-    expect(workingDiffId).toBe(otherFocusId);
-    expect(workingDiffId).not.toBe(fileId);
+    expect(workspaceTabTargetsEqual(target, { ...target, focusLineEnd: 21 })).toBe(false);
+    expect(normalizeWorkspaceTabTarget({ ...target, focusLineStart: -1, focusLineEnd: 3 })).toEqual(
+      {
+        kind: "working_diff",
+        focusPath: target.focusPath,
+        focusRequestId: 1,
+      },
+    );
+    const firstId = createWorkspaceTabId(target);
+    const secondId = createWorkspaceTabId(target);
+    expect(firstId).not.toBe(secondId);
+    expect(() => buildDeterministicWorkspaceTabId(target)).toThrow(
+      "Diff tabs do not have deterministic target identities",
+    );
   });
 });
 
@@ -103,59 +107,6 @@ describe("workspace utility panel identity", () => {
       expect(workspaceTabTargetsEqual(target, target)).toBe(true);
     },
   );
-});
-
-describe("commit diff tab identity", () => {
-  it("keys a commit diff tab by its sha", () => {
-    expect(buildDeterministicWorkspaceTabId({ kind: "commit_diff", sha: "abc123" })).toBe(
-      "commit_diff_abc123",
-    );
-  });
-
-  it("does not collide a commit diff tab id with a file tab id", () => {
-    const diffId = buildDeterministicWorkspaceTabId({ kind: "commit_diff", sha: "abc123" });
-    const fileId = buildDeterministicWorkspaceTabId({
-      kind: "file",
-      path: "abc123",
-    });
-    expect(diffId).not.toBe(fileId);
-  });
-
-  it("treats two commit diff targets with the same sha as equal", () => {
-    expect(
-      workspaceTabTargetsEqual(
-        { kind: "commit_diff", sha: "abc123" },
-        { kind: "commit_diff", sha: "abc123" },
-      ),
-    ).toBe(true);
-  });
-
-  it("treats commit diff targets with different shas as unequal", () => {
-    expect(
-      workspaceTabTargetsEqual(
-        { kind: "commit_diff", sha: "abc123" },
-        { kind: "commit_diff", sha: "def456" },
-      ),
-    ).toBe(false);
-  });
-
-  it("normalizes a commit diff target", () => {
-    expect(
-      normalizeWorkspaceTabTarget({
-        kind: "commit_diff",
-        sha: "abc123",
-      }),
-    ).toEqual({ kind: "commit_diff", sha: "abc123" });
-  });
-
-  it("rejects a commit diff target with a blank sha", () => {
-    expect(
-      normalizeWorkspaceTabTarget({
-        kind: "commit_diff",
-        sha: "   ",
-      }),
-    ).toBeNull();
-  });
 });
 
 describe("plugin panel tab identity", () => {

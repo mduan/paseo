@@ -206,3 +206,65 @@ describe("workspace-pane-state", () => {
     ).toEqual({ kind: "split-side-pane", paneId: "main" });
   });
 });
+
+describe("pane-local Diff selection", () => {
+  const tabs = [
+    createTab("agent_chat", { kind: "agent", agentId: "chat" }),
+    createTab("working_diff", { kind: "working_diff", focusPath: "old.ts", focusRequestId: 1 }),
+    createTab("tab_side_diff", { kind: "working_diff", focusPath: "side.ts", focusRequestId: 2 }),
+  ];
+  const layout: WorkspaceLayout = {
+    root: {
+      kind: "group",
+      group: {
+        id: "root",
+        direction: "horizontal",
+        sizes: [0.5, 0.5],
+        children: [
+          {
+            kind: "pane",
+            pane: {
+              id: "main",
+              tabIds: ["agent_chat", "working_diff"],
+              focusedTabId: "agent_chat",
+            },
+          },
+          {
+            kind: "pane",
+            pane: { id: "side", tabIds: ["tab_side_diff"], focusedTabId: "tab_side_diff" },
+          },
+        ],
+      },
+    },
+    focusedPaneId: "main",
+  };
+
+  it("prefers the pane's Diff even when its current focus differs", () => {
+    expect(
+      deriveWorkspacePaneState({
+        layout,
+        tabs,
+        preferredTarget: { kind: "working_diff", focusPath: "new.ts", focusRequestId: 3 },
+      }).activeTabId,
+    ).toBe("working_diff");
+    expect(
+      deriveWorkspacePaneState({
+        layout,
+        tabs,
+        paneId: "side",
+        preferredTarget: { kind: "working_diff" },
+      }).activeTabId,
+    ).toBe("tab_side_diff");
+  });
+
+  it("opens beside the source when both panes already have a Diff", () => {
+    expect(
+      resolveSideFileOpenPlacement({
+        layout,
+        tabs,
+        sourcePaneId: "main",
+        target: { kind: "working_diff" },
+      }),
+    ).toEqual({ kind: "focus-side-pane", paneId: "side" });
+  });
+});

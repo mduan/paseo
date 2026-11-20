@@ -14,6 +14,8 @@ export interface WorkspaceDraftTabSetup {
 export interface WorkspaceWorkingDiffTabTarget {
   kind: "working_diff";
   focusPath?: string;
+  focusLineStart?: number;
+  focusLineEnd?: number;
   focusRequestId?: number;
 }
 
@@ -54,7 +56,6 @@ export type WorkspaceTabTarget =
   | WorkspaceWorkingDiffTabTarget
   | PluginWorkspaceTabTarget
   | { kind: "setup"; workspaceId: string }
-  | { kind: "commit_diff"; sha: string }
   | WorkspaceTurnDiffTabTarget;
 
 export interface WorkspaceTab {

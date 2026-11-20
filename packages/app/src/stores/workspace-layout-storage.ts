@@ -36,6 +36,8 @@ const WorkspaceTabTargetStorageSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("working_diff"),
     focusPath: z.string().optional(),
+    focusLineStart: z.number().optional(),
+    focusLineEnd: z.number().optional(),
     focusRequestId: z.number().optional(),
     // COMPAT(workingDiffTarget): accepted from pre-canonical tab ids; normalization removes them.
     mode: z.enum(["uncommitted", "base"]).optional(),
@@ -43,7 +45,6 @@ const WorkspaceTabTargetStorageSchema = z.discriminatedUnion("kind", [
     ignoreWhitespace: z.boolean().optional(),
   }),
   z.strictObject({ kind: z.literal("setup"), workspaceId: z.string() }),
-  z.strictObject({ kind: z.literal("commit_diff"), sha: z.string() }),
   z.strictObject({
     kind: z.literal("turn_diff"),
     agentId: z.string(),

@@ -66,10 +66,6 @@ function normalizeSimpleWorkspaceTabTarget(value: WorkspaceTabTarget): Workspace
       const workspaceId = trimNonEmpty(value.workspaceId);
       return workspaceId ? { kind: "setup", workspaceId } : null;
     }
-    case "commit_diff": {
-      const sha = trimNonEmpty(value.sha);
-      return sha ? { kind: "commit_diff", sha } : null;
-    }
     default:
       return null;
   }
@@ -141,7 +137,7 @@ function secondaryWorkspaceTabTargetsEqual(
     return workspaceFileLocationsEqual(left, right);
   }
   if (left.kind === "working_diff" && right.kind === "working_diff") {
-    return left.focusPath === right.focusPath && left.focusRequestId === right.focusRequestId;
+    return recordsShallowEqual({ ...left }, { ...right });
   }
   if (left.kind === "files" && right.kind === "files") {
     return true;
@@ -154,9 +150,6 @@ function secondaryWorkspaceTabTargetsEqual(
   }
   if (left.kind === "setup" && right.kind === "setup") {
     return left.workspaceId === right.workspaceId;
-  }
-  if (left.kind === "commit_diff" && right.kind === "commit_diff") {
-    return left.sha === right.sha;
   }
   if (left.kind === "turn_diff") {
     return recordsShallowEqual({ ...left }, { ...right });
@@ -219,14 +212,11 @@ export function buildDeterministicWorkspaceTabId(target: WorkspaceTabTarget): st
   if (target.kind === "setup") {
     return `setup_${target.workspaceId}`;
   }
-  if (target.kind === "commit_diff") {
-    return `commit_diff_${target.sha}`;
-  }
   if (target.kind === "turn_diff") {
     return `turn_diff_${target.agentId.length}_${target.agentId}_${target.turnId}`;
   }
   if (target.kind === "working_diff") {
-    return "working_diff";
+    throw new Error("Diff tabs do not have deterministic target identities");
   }
   if (target.kind === "changes_tree" || target.kind === "files" || target.kind === "pull_request") {
     return target.kind;
@@ -271,11 +261,18 @@ function normalizeFileTabTarget(
 function normalizeWorkingDiffTabTarget(
   value: Extract<WorkspaceTabTarget, { kind: "working_diff" }>,
 ): WorkspaceTabTarget | null {
-  const focusPath = trimNonEmpty(value.focusPath)?.replace(/\\/g, "/") ?? null;
+  const location = normalizeWorkspaceFileLocation({
+    path: value.focusPath ?? "",
+    lineStart: value.focusLineStart,
+    lineEnd: value.focusLineEnd,
+  });
+  const focusPath = location?.path;
   const focusRequestId = normalizePositiveInteger(value.focusRequestId);
   return {
     kind: "working_diff" as const,
     ...(focusPath ? { focusPath } : {}),
+    ...(location?.lineStart ? { focusLineStart: location.lineStart } : {}),
+    ...(location?.lineEnd ? { focusLineEnd: location.lineEnd } : {}),
     ...(focusRequestId ? { focusRequestId } : {}),
   };
 }
@@ -309,4 +306,18 @@ function trimOptionalString(value: string | null | undefined): string | null {
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+export function createWorkspaceTabInstanceId(): string {
+  const value =
+    typeof globalThis.crypto?.randomUUID === "function"
+      ? globalThis.crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `tab_${value}`;
+}
+
+export function createWorkspaceTabId(target: WorkspaceTabTarget): string {
+  return target.kind === "working_diff"
+    ? createWorkspaceTabInstanceId()
+    : buildDeterministicWorkspaceTabId(target);
 }

@@ -123,9 +123,15 @@ function getActiveTabId(input: {
       return null;
     }
     const matchingTab =
-      input.tabs.find((tab) => workspaceTabTargetsEqual(tab.descriptor.target, preferredTarget)) ??
-      null;
-    return matchingTab?.descriptor.tabId ?? buildDeterministicWorkspaceTabId(preferredTarget);
+      input.tabs.find((tab) =>
+        preferredTarget.kind === "working_diff"
+          ? tab.descriptor.target.kind === "working_diff"
+          : workspaceTabTargetsEqual(tab.descriptor.target, preferredTarget),
+      ) ?? null;
+    if (matchingTab) return matchingTab.descriptor.tabId;
+    return preferredTarget.kind === "working_diff"
+      ? null
+      : buildDeterministicWorkspaceTabId(preferredTarget);
   })();
 
   if (preferredTabId && input.openTabIds.has(preferredTabId)) {
@@ -211,10 +217,15 @@ export function resolveSideFileOpenPlacement(input: {
   tabs: WorkspaceTab[];
   target: WorkspaceTabTarget;
 }): WorkspaceSideFileOpenPlacement {
-  const targetTabId = buildDeterministicWorkspaceTabId(input.target);
-  const existingTab = input.tabs.find(
-    (tab) => tab.tabId === targetTabId || workspaceTabTargetsEqual(tab.target, input.target),
-  );
+  const targetTabId =
+    input.target.kind === "working_diff"
+      ? undefined
+      : buildDeterministicWorkspaceTabId(input.target);
+  const existingTab =
+    input.target.kind !== "working_diff" &&
+    input.tabs.find(
+      (tab) => tab.tabId === targetTabId || workspaceTabTargetsEqual(tab.target, input.target),
+    );
   if (existingTab) {
     return { kind: "open-in-source" };
   }

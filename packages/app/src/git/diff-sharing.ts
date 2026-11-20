@@ -36,18 +36,6 @@ export function shareCheckoutDiff(previous: unknown, incoming: unknown): DiffPay
     : { ...next, files, error };
 }
 
-export function shareCommitFileDiff(
-  previous: unknown,
-  incoming: unknown,
-): { file: ParsedDiffFile | null } {
-  const next = incoming as { file: ParsedDiffFile | null };
-  const old = previous as typeof next | undefined;
-  return old &&
-    (old.file === next.file || (old.file && next.file && equalFile(old.file, next.file)))
-    ? old
-    : next;
-}
-
 function equalFileFields(left: ParsedDiffFile, right: ParsedDiffFile): boolean {
   return (
     left.path === right.path &&

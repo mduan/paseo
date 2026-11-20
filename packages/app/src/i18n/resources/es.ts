@@ -522,6 +522,13 @@ export const es: TranslationResources = {
   },
   workspace: {
     chatFileMenu: {
+      openDiff: "Abrir diferencias",
+      diffRight: "Abrir diferencias en el panel derecho",
+      diffLeft: "Abrir diferencias en el panel izquierdo",
+      diffBottom: "Abrir diferencias en el panel inferior",
+      diffTop: "Abrir diferencias en el panel superior",
+      diffExplorer: "Abrir diferencias en la barra lateral del Explorador",
+
       explorer: "Abrir en la barra lateral del explorador",
       open: "Abrir",
       right: "Abrir en el panel derecho",
@@ -1065,6 +1072,7 @@ export const es: TranslationResources = {
         },
       },
       diff: {
+        noChangesInFile: "No hay cambios en {{file}}",
         openChangesTab: "Abrir la pestaña Cambios",
         closeChangesTab: "Cerrar la pestaña Cambios",
         jumpToFile: {
@@ -2148,7 +2156,6 @@ export const es: TranslationResources = {
       changesLabel: "Cambios",
       diffLabel: "Diferencia",
       changesSubtitle: "Diferencias del árbol de trabajo",
-      commitSubtitle: "Diferencias del commit",
       turnSubtitle: "Diff del turno",
       turnLabel: "Turno · {{time}}",
       uncommittedSubtitle: "Cambios sin confirmar",
@@ -2156,7 +2163,6 @@ export const es: TranslationResources = {
       directoryMissing: "No se encontró el directorio de Workspace.",
       empty: "Sin cambios",
       loadError: "No se pudieron cargar las diferencias",
-      capabilityMissing: "Actualiza el host para ver las diferencias de los commits.",
       commentsCapabilityMissing: "Actualiza el host para comentar las diferencias de los turnos.",
     },
   },

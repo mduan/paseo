@@ -89,7 +89,7 @@ async function assertPortReachable(port) {
 async function installMeasurementProbe(page) {
   await page.evaluate(() => {
     const readExplorerState = () => {
-      const tab = document.querySelector('[data-testid="workspace-tab-working_diff"]');
+      const tab = document.querySelector('[data-testid^="workspace-tab-working_diff_"]');
       const group = tab?.closest('[data-testid^="split-group-child"]');
       const testId = group?.getAttribute("data-testid");
       if (testId === "split-group-child-hidden") return "hidden";
@@ -384,7 +384,7 @@ async function collectMemory(session, page) {
   const [heap, performanceMetrics, explorerTabs] = await Promise.all([
     session.send("Runtime.getHeapUsage"),
     session.send("Performance.getMetrics"),
-    page.locator('[data-testid="workspace-tab-working_diff"]').count(),
+    page.locator('[data-testid^="workspace-tab-working_diff_"]').count(),
   ]);
   const metrics = Object.fromEntries(
     performanceMetrics.metrics

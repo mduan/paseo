@@ -1,3 +1,4 @@
+import { resolveWorkspaceFilePaths } from "@/workspace/file-open";
 import { isAbsolutePath } from "@/utils/path";
 
 function safeDecodeURIComponent(value: string): string {
@@ -463,6 +464,18 @@ function parseLocalPathParts(
     path: beforeHash,
     lines: fragmentLines,
   };
+}
+
+export function fileLinkDiffPath(input: {
+  path: string;
+  workspaceRoot: string;
+}): string | undefined {
+  const file = normalizeInlinePathTarget(input.path, input.workspaceRoot)?.file;
+  if (!file) return undefined;
+  return (
+    resolveWorkspaceFilePaths({ path: file, workspaceRoot: input.workspaceRoot })?.relativePath ??
+    undefined
+  );
 }
 
 export function normalizeInlinePathTarget(

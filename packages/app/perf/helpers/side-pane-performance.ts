@@ -191,7 +191,10 @@ export async function expectWorkingDiffVisible(page: Page): Promise<void> {
 }
 
 export async function closeWorkingDiffPane(page: Page): Promise<void> {
-  const tab = page.getByTestId("workspace-tab-working_diff").filter({ visible: true }).first();
+  const tab = page
+    .getByTestId(/^workspace-tab-working_diff_/)
+    .filter({ visible: true })
+    .first();
   await expect(tab).toBeVisible();
   await tab.hover();
   await page

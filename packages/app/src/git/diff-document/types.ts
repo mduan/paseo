@@ -26,7 +26,10 @@ export interface WorkingDiffMode {
   reviewActions?: InlineReviewActions;
   onFilePress?: (path: string) => void;
   focusPath?: string;
+  focusLineStart?: number;
+  focusLineEnd?: number;
   focusRequestId?: number;
+  focusPending?: boolean;
   workspaceFileDragScope?: { serverId: string; workspaceId: string };
   onOpenFile?: (path: string) => void;
   onOpenToSide?: (path: string) => void;

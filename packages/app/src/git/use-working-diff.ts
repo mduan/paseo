@@ -18,6 +18,7 @@ import { useCheckoutStatusQuery } from "@/git/use-status-query";
 import { useWorkingDiffComparison } from "@/git/working-diff-comparison";
 import type { ParsedDiffFile } from "@getpaseo/protocol/messages";
 import {
+  defaultWorkingDiffComparison,
   LiveDiffComparison,
   isSnapshotDiffComparison,
   isTurnDiffComparison,
@@ -140,6 +141,7 @@ export function useWorkingDiff({
     selectCommitRange,
     files: expansion.files,
     onExpandGap: expansion.onExpandGap,
+    onExpandRange: expansion.onExpandRange,
     deferredFileLoads: expansion.deferredFileLoads,
     onLoadDeferredFile: expansion.onLoadDeferredFile,
     ...selectDiffState({ snapshotDiff, checkoutDiff, reviewActions }),
@@ -180,7 +182,7 @@ function selectDiffState<ReviewActions>(input: {
 
 /**
  * The selected comparison. Turn and commit range comparisons apply only while the host supports
- * them; otherwise the checkout falls back to its dirty-state default.
+ * them; otherwise the checkout uses its default comparison.
  */
 function useResolvedDiffComparison(input: {
   serverId: string;
@@ -188,7 +190,12 @@ function useResolvedDiffComparison(input: {
   cwd: string;
   isDirty: boolean;
 }) {
-  const { comparison, commitRange, selectComparison } = useWorkingDiffComparison(input);
+  // COMPAT(checkoutCombinedDiff): added in v0.11.0-fork.6, remove after 2027-04-08.
+  const combinedDiffSupported = useHostFeature(input.serverId, "checkoutCombinedDiff");
+  const { comparison, commitRange, selectComparison } = useWorkingDiffComparison({
+    ...input,
+    combinedDiffSupported,
+  });
   const turnDiffsEnabled = useTurnDiffsEnabled(input.serverId);
   // COMPAT(commitRangeDiff): added in v0.11.0-fork.40, remove after 2027-05-13.
   const commitRangeSupported = useHostFeature(input.serverId, "commitRangeDiff");
@@ -199,22 +206,26 @@ function useResolvedDiffComparison(input: {
         : undefined,
     [commitRangeSupported, selectComparison],
   );
-  // COMPAT(checkoutCombinedDiff): added in v0.11.0-fork.6, remove after 2027-04-08.
-  const combinedDiffSupported = useHostFeature(input.serverId, "checkoutCombinedDiff");
   const selectAllChanges = useCallback(
     () => selectComparison(LiveDiffComparison.All),
     [selectComparison],
   );
   const selectAll = combinedDiffSupported ? selectAllChanges : undefined;
-  const includeUncommitted = comparison === LiveDiffComparison.All;
   const selectUncommitted = useCallback(() => selectComparison("uncommitted"), [selectComparison]);
   const selectBase = useCallback(() => selectComparison("base"), [selectComparison]);
   const turnModes = useMemo(
     () => (turnDiffsEnabled ? { selectLastTurn: () => selectComparison("last_turn") } : null),
     [selectComparison, turnDiffsEnabled],
   );
-  const defaultCheckoutMode: CheckoutDiffComparison = input.isDirty ? "uncommitted" : "base";
-  const checkoutMode = isSnapshotDiffComparison(comparison) ? defaultCheckoutMode : comparison;
+  const defaultCheckoutMode = defaultWorkingDiffComparison({ ...input, combinedDiffSupported });
+  const selectedCheckoutMode = isSnapshotDiffComparison(comparison)
+    ? defaultCheckoutMode
+    : comparison;
+  const checkoutMode =
+    selectedCheckoutMode === LiveDiffComparison.All && !combinedDiffSupported
+      ? defaultCheckoutMode
+      : selectedCheckoutMode;
+  const includeUncommitted = checkoutMode === LiveDiffComparison.All;
   const resolvedCheckoutMode = checkoutMode === LiveDiffComparison.All ? "base" : checkoutMode;
   const turnComparison = turnDiffsEnabled && isTurnDiffComparison(comparison) ? comparison : null;
   const activeCommitRange = commitRangeSupported ? commitRange : undefined;

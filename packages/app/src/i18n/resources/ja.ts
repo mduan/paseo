@@ -521,6 +521,13 @@ export const ja: TranslationResources = {
   },
   workspace: {
     chatFileMenu: {
+      openDiff: "差分を開く",
+      diffRight: "右のペインで差分を開く",
+      diffLeft: "左のペインで差分を開く",
+      diffBottom: "下のペインで差分を開く",
+      diffTop: "上のペインで差分を開く",
+      diffExplorer: "エクスプローラーのサイドバーで差分を開く",
+
       explorer: "エクスプローラーサイドバーで開く",
       open: "開く",
       right: "右のペインで開く",
@@ -1044,6 +1051,7 @@ export const ja: TranslationResources = {
         },
       },
       diff: {
+        noChangesInFile: "{{file}} に変更はありません",
         openChangesTab: "変更タブを開く",
         closeChangesTab: "変更タブを閉じる",
         jumpToFile: {
@@ -2119,7 +2127,6 @@ export const ja: TranslationResources = {
       changesLabel: "変更",
       diffLabel: "差分",
       changesSubtitle: "作業ツリーの差分",
-      commitSubtitle: "コミット差分",
       turnSubtitle: "ターンの差分",
       turnLabel: "ターン · {{time}}",
       uncommittedSubtitle: "未コミットの変更",
@@ -2127,7 +2134,6 @@ export const ja: TranslationResources = {
       directoryMissing: "ワークスペースディレクトリが見つかりません。",
       empty: "変更はありません",
       loadError: "差分の読み込みに失敗しました",
-      capabilityMissing: "コミット差分を表示するにはホストを更新してください。",
       commentsCapabilityMissing: "ターンの差分にコメントするにはホストを更新してください。",
     },
   },

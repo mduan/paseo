@@ -1,3 +1,13 @@
+import { DeferredDiffLoad } from "@/git/deferred-diff-load";
+import {
+  resolveDiffFocusRequest,
+  latestDiffFocus,
+  diffFocusNeedsExpansion,
+  resolveDiffFocusFile,
+  resolveDiffFocusRange,
+  resolveDiffFocusInModel,
+} from "./focus";
+import { applyDiffContextLines } from "@/git/diff-gaps";
 import type { ParsedDiffFile } from "@getpaseo/protocol/messages";
 import { describe, expect, it } from "vitest";
 import {
@@ -11,9 +21,12 @@ import {
   reviewGeometryKey,
   shouldApplyRelayoutScroll,
 } from "./model";
-import type { BuildDiffDocumentModelInput, TextMeasurer } from "./types";
+import type { BuildDiffDocumentModelInput, DiffRow, TextMeasurer } from "./types";
 import { DiffGapDirection } from "@/git/diff-gaps";
 import type { ReviewableDiffTarget } from "@/utils/diff-layout";
+
+const isRemovedRow = (row: DiffRow) =>
+  row.kind === "line" && row.cells.some((cell) => cell?.type === "remove");
 
 const measurer: TextMeasurer = { measure: (text) => Array.from(text).length * 10 };
 
@@ -867,3 +880,221 @@ function reviewActionsWithEditor(
     editor: target ? { target, body: "", commentId: null, focusRequestId: 0 } : null,
   };
 }
+
+describe("file link diff targets", () => {
+  it("retains the cited line while waiting for the document model", () => {
+    const mode: Parameters<typeof resolveDiffFocusInModel>[1] = {
+      kind: "working",
+      focusPath: "src/a.ts",
+      focusLineStart: 1,
+      focusLineEnd: 1,
+    };
+    const waiting = buildDiffDocumentModel(input({ files: [] }));
+    expect(resolveDiffFocusInModel(waiting, mode)).toBeUndefined();
+
+    const shown = buildDiffDocumentModel(input());
+    const target = resolveDiffFocusInModel(shown, mode);
+    expect(target?.range?.start.key).toBe("src/a.ts:new:1");
+    expect(target?.range?.end.key).toBe("src/a.ts:new:1");
+  });
+
+  it("matches both renamed paths, preferring a current path", () => {
+    const renamed = { ...file("src/new.ts"), oldPath: "src/old.ts" };
+    const current = file("src/old.ts");
+    expect(resolveDiffFocusFile([renamed], "src/old.ts")).toBe(renamed);
+    expect(resolveDiffFocusFile([renamed], "src/new.ts")).toBe(renamed);
+    expect(resolveDiffFocusFile([renamed, current], "src/old.ts")).toBe(current);
+    expect(resolveDiffFocusFile([renamed], "src/absent.ts")).toBeUndefined();
+  });
+
+  it.each(["unified", "split"] as const)("resolves changed and deleted lines on %s", (layout) => {
+    const changed = file();
+    const deleted = { ...file("deleted.ts"), isDeleted: true, lineCount: 0 };
+    const model = buildDiffDocumentModel(input({ files: [changed, deleted], layout }));
+    const newTarget = resolveDiffFocusInModel(model, {
+      kind: "working",
+      focusPath: changed.path,
+      focusLineStart: 1,
+    });
+    expect(newTarget?.range?.end.key).toBe("src/a.ts:new:1");
+    const oldRange = resolveDiffFocusRange(deleted, { path: deleted.path, lineStart: 1 });
+    expect(oldRange).toEqual({ path: deleted.path, lineStart: 1, lineEnd: 1 });
+    const oldTarget = resolveDiffFocusInModel(model, {
+      kind: "working",
+      focusPath: deleted.path,
+      focusLineStart: oldRange?.lineStart,
+    });
+    expect(oldTarget?.range?.end.key).toBe("deleted.ts:old:1");
+  });
+
+  it("expands unchanged lines in place and resolves the entire partly changed range", () => {
+    const source = { ...file(), lineCount: 20 };
+    const focus = { path: source.path, lineStart: 1, lineEnd: 4 };
+    expect(diffFocusNeedsExpansion(source, focus)).toBe(true);
+    const expanded = applyDiffContextLines(
+      source,
+      new Map([
+        [2, { content: "two" }],
+        [3, { content: "three" }],
+        [4, { content: "four" }],
+      ]),
+    );
+    expect(diffFocusNeedsExpansion(expanded, focus)).toBe(false);
+    const model = buildDiffDocumentModel(input({ files: [expanded], expandableGaps: true }));
+    const target = resolveDiffFocusInModel(model, {
+      kind: "working",
+      focusPath: source.path,
+      focusLineStart: 1,
+      focusLineEnd: 4,
+    });
+    expect(target?.range?.start).toMatchObject({ side: "new", lineNumber: 1 });
+    expect(target?.range?.end).toMatchObject({ side: "new", lineNumber: 4 });
+    expect(expanded.hunks).toHaveLength(1);
+  });
+
+  it("uses lineCount to reject a citation past EOF and clamp a partial range", () => {
+    const source = { ...file(), lineCount: 8 };
+    expect(resolveDiffFocusRange(source, { path: source.path, lineStart: 9 })).toBeUndefined();
+    expect(resolveDiffFocusRange(source, { path: source.path, lineStart: 7, lineEnd: 12 })).toEqual(
+      {
+        path: source.path,
+        lineStart: 7,
+        lineEnd: 8,
+      },
+    );
+  });
+
+  it("scrolls the cited line's change and a few context rows into view above it", () => {
+    const context = Array.from({ length: 6 }, (_, index) => ({
+      type: "context" as const,
+      content: `line ${index + 1}`,
+    }));
+    const source: ParsedDiffFile = {
+      ...file(),
+      hunks: [
+        {
+          oldStart: 1,
+          oldCount: 7,
+          newStart: 1,
+          newCount: 7,
+          lines: [
+            { type: "header", content: "@@ -1,7 +1,7 @@" },
+            ...context,
+            { type: "remove", content: "old seven" },
+            { type: "add", content: "new seven" },
+          ],
+        },
+      ],
+    };
+    const model = buildDiffDocumentModel(input({ files: [source] }));
+    const fileModel = model.files[0]!;
+    const rows = model.rows.slice(fileModel.rowStart, fileModel.rowEnd);
+    const removedIndex = rows.findIndex(isRemovedRow);
+    const target = resolveDiffFocusInModel(model, {
+      kind: "working",
+      focusPath: source.path,
+      focusLineStart: 7,
+    });
+    expect(target?.top).toBe(rows[removedIndex - 3]!.top - fileModel.headerHeight);
+  });
+
+  it.each(["binary", "too_large"] as const)("focuses only the file for %s", (status) => {
+    const source = { ...file(), status, hunks: [] };
+    expect(resolveDiffFocusRange(source, { path: source.path, lineStart: 1 })).toBeUndefined();
+    const model = buildDiffDocumentModel(input({ files: [source] }));
+    expect(resolveDiffFocusInModel(model, { kind: "working", focusPath: source.path })).toEqual({
+      top: model.files[0]!.top,
+    });
+  });
+
+  it("uses the header while a range is unavailable, and the top when the file is absent", () => {
+    const source = { ...file(), lineCount: 30 };
+    const model = buildDiffDocumentModel(input({ files: [file("other.ts"), source] }));
+    const unresolved = resolveDiffFocusInModel(model, {
+      kind: "working",
+      focusPath: source.path,
+      focusLineStart: 20,
+    });
+    expect(unresolved).toEqual({ top: model.files[1]!.top });
+    expect(resolveDiffFocusInModel(model, { kind: "working", focusPath: "absent.ts" })).toEqual({
+      top: 0,
+    });
+    const collapsed = buildDiffDocumentModel(
+      input({ files: [source], collapsedFilePaths: new Set([source.path]) }),
+    );
+    expect(
+      resolveDiffFocusInModel(collapsed, {
+        kind: "working",
+        focusPath: source.path,
+        focusLineStart: 1,
+      })?.range,
+    ).toBeUndefined();
+  });
+});
+
+describe("diff navigation readiness", () => {
+  const focus = { path: "src/a.ts", lineStart: 10, lineEnd: 12, revision: 1 };
+  const source = { ...file(), lineCount: 20 };
+  const request = {
+    focus,
+    files: [source],
+    canExpand: true,
+    failed: false,
+    isLoading: false,
+    deferredFileLoads: new Map<string, DeferredDiffLoad>(),
+  };
+
+  it("waits for loading and context, and uses just the header without host expansion", () => {
+    expect(resolveDiffFocusRequest(request).target.focusPending).toBe(true);
+    expect(resolveDiffFocusRequest({ ...request, canExpand: false }).target).toEqual({
+      focusPath: focus.path,
+      focusRequestId: 1,
+      focusLineStart: undefined,
+      focusLineEnd: undefined,
+      focusPending: false,
+    });
+    expect(
+      resolveDiffFocusRequest({ ...request, files: [], isLoading: true }).target.focusPending,
+    ).toBe(true);
+    expect(resolveDiffFocusRequest({ ...request, failed: true }).target.focusPending).toBe(false);
+  });
+
+  it("waits for a deferred file until loaded, and permits the header after a load failure", () => {
+    const deferred = { ...source, deferred: { baseRef: "HEAD", version: "v1", size: 100_000 } };
+    const pending = { ...request, files: [deferred] };
+    expect(resolveDiffFocusRequest(pending).target.focusPending).toBe(true);
+    expect(
+      resolveDiffFocusRequest({
+        ...pending,
+        deferredFileLoads: new Map([[focus.path, DeferredDiffLoad.Loading]]),
+      }).target.focusPending,
+    ).toBe(true);
+    expect(
+      resolveDiffFocusRequest({
+        ...pending,
+        deferredFileLoads: new Map([[focus.path, DeferredDiffLoad.Failed]]),
+      }).target,
+    ).toEqual({
+      focusPath: focus.path,
+      focusRequestId: 1,
+      focusLineStart: undefined,
+      focusLineEnd: undefined,
+      focusPending: false,
+    });
+    const loaded = { ...request, focus: { ...focus, lineStart: 1, lineEnd: 1 } };
+    expect(resolveDiffFocusRequest(loaded).target).toEqual({
+      focusPath: focus.path,
+      focusRequestId: 1,
+      focusLineStart: 1,
+      focusLineEnd: 1,
+      focusPending: false,
+    });
+  });
+
+  it("lets the latest tree selection or external citation own navigation", () => {
+    const local = { path: "other.ts", revision: 2 };
+    expect(latestDiffFocus({ local, external: focus })).toBe(local);
+    const external = { ...focus, revision: 3 };
+    expect(latestDiffFocus({ local, external })).toBe(external);
+  });
+});

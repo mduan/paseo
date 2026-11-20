@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   classifyForResolution,
   fetchDaemonResolution,
+  fetchFileLinkDiffTarget,
   getAssistantFileLinkToken,
   UnresolvedFileLinkError,
   type AssistantFileLinkContext,
@@ -42,7 +43,10 @@ function suggestionsFromMap(entriesByQuery: Record<string, DirectorySuggestionEn
       matchMode: input.matchMode,
       limit: input.limit,
     });
-    return resolvedSuggestions(entriesByQuery[input.query] ?? []);
+    const entries = (entriesByQuery[input.query] ?? []).filter((entry) =>
+      entry.kind === "file" ? input.includeFiles : input.includeDirectories,
+    );
+    return resolvedSuggestions(entries);
   };
   return { getDirectorySuggestions, searches };
 }
@@ -272,5 +276,93 @@ describe("getAssistantFileLinkToken", () => {
         sourceType: "inline-code",
       }),
     ).toBe("workspace-git-service.ts:1553");
+  });
+});
+
+describe("file link diff targets", () => {
+  it.each(["deleted.txt:12", "old-name.txt:25"])(
+    "keeps diff actions for a missing relative citation: %s",
+    async (token) => {
+      const { getDirectorySuggestions } = suggestionsFromMap({});
+      const source = { href: token, text: token, sourceType: "inline-code" as const };
+      const resolution = classifyForResolution(source, CONTEXT);
+      expect(resolution.kind).toBe("needsLookup");
+      expect(
+        await fetchFileLinkDiffTarget({
+          source,
+          target: null,
+          workspaceRoot: CONTEXT.workspaceRoot,
+          getDirectorySuggestions,
+        }),
+      ).toMatchObject({
+        path: token.split(":")[0],
+        lineStart: Number(token.split(":")[1]),
+      });
+    },
+  );
+
+  it("hides diff actions for a directory without a trailing slash", async () => {
+    const source = { href: "/Users/test/project/src:1" };
+    const { getDirectorySuggestions } = suggestionsFromMap({
+      "/Users/test/project/src": [{ path: "src", kind: "directory" }],
+    });
+    expect(
+      await fetchFileLinkDiffTarget({
+        source,
+        target: { raw: source.href, path: "/Users/test/project/src", lineStart: 1 },
+        workspaceRoot: CONTEXT.workspaceRoot,
+        getDirectorySuggestions,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("diff target boundaries", () => {
+  it.each(["/Users/test/project/src/:1", "/tmp/outside.txt:1", "~/outside.txt:1"])(
+    "keeps non-file or outside citations out of the diff menu: %s",
+    async (href) => {
+      const { getDirectorySuggestions, searches } = suggestionsFromMap({});
+      expect(
+        await fetchFileLinkDiffTarget({
+          source: { href },
+          target: null,
+          workspaceRoot: CONTEXT.workspaceRoot,
+          getDirectorySuggestions,
+        }),
+      ).toBeNull();
+      expect(searches).toEqual([]);
+    },
+  );
+
+  it("uses the ordinary resolver's matched path and keeps the citation range", async () => {
+    const token = "file.ts:12-20";
+    const { getDirectorySuggestions } = suggestionsFromMap({});
+    expect(
+      await fetchFileLinkDiffTarget({
+        source: { href: token, sourceType: "inline-code" },
+        target: {
+          raw: token,
+          path: "/Users/test/project/nested/file.ts",
+          lineStart: 12,
+          lineEnd: 20,
+        },
+        workspaceRoot: CONTEXT.workspaceRoot,
+        getDirectorySuggestions,
+      }),
+    ).toEqual({ raw: token, path: "nested/file.ts", lineStart: 12, lineEnd: 20 });
+  });
+
+  it("does not confuse a suffix-matching directory with the cited missing file", async () => {
+    const { getDirectorySuggestions } = suggestionsFromMap({
+      "/Users/test/project/deleted.txt": [{ path: "nested/deleted.txt", kind: "directory" }],
+    });
+    expect(
+      await fetchFileLinkDiffTarget({
+        source: { href: "deleted.txt:12", sourceType: "inline-code" },
+        target: null,
+        workspaceRoot: CONTEXT.workspaceRoot,
+        getDirectorySuggestions,
+      }),
+    ).toMatchObject({ path: "deleted.txt", lineStart: 12 });
   });
 });

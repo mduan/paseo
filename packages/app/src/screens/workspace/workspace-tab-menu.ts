@@ -194,13 +194,13 @@ function getCloseButtonTestId(tab: WorkspaceTabDescriptor): string {
   if (tab.target.kind === "provider_subagent") {
     return `workspace-provider-subagent-close-${tab.target.subagentId}`;
   }
-  if (tab.target.kind === "commit_diff") {
-    return `workspace-commit-diff-close-${encodeFilePathForPathSegment(tab.target.sha)}`;
-  }
   if (tab.target.kind === "turn_diff") {
     return `workspace-turn-diff-close-${encodeFilePathForPathSegment(buildDeterministicWorkspaceTabId(tab.target))}`;
   }
-  if (tab.target.kind === "working_diff" || tab.target.kind === "changes_tree") {
+  if (tab.target.kind === "working_diff") {
+    return `workspace-working-diff-close-${encodeFilePathForPathSegment(tab.tabId)}`;
+  }
+  if (tab.target.kind === "changes_tree") {
     return `workspace-working-diff-close-${encodeFilePathForPathSegment(buildDeterministicWorkspaceTabId(tab.target))}`;
   }
   if (tab.target.kind === "files" || tab.target.kind === "pull_request") {

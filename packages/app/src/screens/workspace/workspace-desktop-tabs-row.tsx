@@ -748,8 +748,10 @@ function TabChip({
   );
 
   const tabAccessibilityState = useMemo(() => ({ selected: isActive }), [isActive]);
-  const testIdentity =
-    tab.target.kind === "new_tab" ? tab.tabId : buildDeterministicWorkspaceTabId(tab.target);
+  let testIdentity = tab.tabId;
+  if (tab.target.kind === "working_diff") testIdentity = `working_diff_${tab.tabId}`;
+  else if (tab.target.kind !== "new_tab")
+    testIdentity = buildDeterministicWorkspaceTabId(tab.target);
   const tabLabelStyle = useMemo(
     () => [styles.tabLabel, isHighlighted && styles.tabLabelActive],
     [isHighlighted],

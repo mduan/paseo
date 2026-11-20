@@ -513,6 +513,13 @@ export const en = {
   },
   workspace: {
     chatFileMenu: {
+      openDiff: "Open diff",
+      diffRight: "Open diff in right pane",
+      diffLeft: "Open diff in left pane",
+      diffBottom: "Open diff in bottom pane",
+      diffTop: "Open diff in top pane",
+      diffExplorer: "Open diff in Explorer sidebar",
+
       explorer: "Open in Explorer sidebar",
       open: "Open",
       right: "Open in right pane",
@@ -1039,6 +1046,7 @@ export const en = {
         },
       },
       diff: {
+        noChangesInFile: "No changes in {{file}}",
         openChangesTab: "Open Changes tab",
         closeChangesTab: "Close Changes tab",
         jumpToFile: {
@@ -2123,7 +2131,6 @@ export const en = {
       changesLabel: "Changes",
       diffLabel: "Diff",
       changesSubtitle: "Working tree diff",
-      commitSubtitle: "Commit diff",
       turnSubtitle: "Turn diff",
       turnLabel: "Turn · {{time}}",
       uncommittedSubtitle: "Uncommitted changes",
@@ -2131,7 +2138,6 @@ export const en = {
       directoryMissing: "Workspace directory not found.",
       empty: "No changes",
       loadError: "Failed to load diff",
-      capabilityMissing: "Update the host to view commit diffs.",
       commentsCapabilityMissing: "Update the host to comment on turn diffs.",
     },
   },

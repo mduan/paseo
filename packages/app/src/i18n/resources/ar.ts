@@ -516,6 +516,13 @@ export const ar: TranslationResources = {
   },
   workspace: {
     chatFileMenu: {
+      openDiff: "فتح الفرق",
+      diffRight: "فتح الفرق في الجزء الأيمن",
+      diffLeft: "فتح الفرق في الجزء الأيسر",
+      diffBottom: "فتح الفرق في الجزء السفلي",
+      diffTop: "فتح الفرق في الجزء العلوي",
+      diffExplorer: "فتح الفرق في الشريط الجانبي للمستكشف",
+
       explorer: "فتح في الشريط الجانبي للمستكشف",
       open: "فتح",
       right: "فتح في اللوحة اليمنى",
@@ -1031,6 +1038,7 @@ export const ar: TranslationResources = {
         },
       },
       diff: {
+        noChangesInFile: "لا توجد تغييرات في {{file}}",
         openChangesTab: "فتح علامة تبويب التغييرات",
         closeChangesTab: "إغلاق علامة تبويب التغييرات",
         jumpToFile: {
@@ -2098,7 +2106,6 @@ export const ar: TranslationResources = {
       changesLabel: "التغييرات",
       diffLabel: "الفرق",
       changesSubtitle: "فروقات شجرة العمل",
-      commitSubtitle: "فروقات الالتزام",
       turnSubtitle: "فرق الدور",
       turnLabel: "الدور · {{time}}",
       uncommittedSubtitle: "تغييرات غير ملتزم بها",
@@ -2106,7 +2113,6 @@ export const ar: TranslationResources = {
       directoryMissing: "لم يتم العثور على دليل Workspace.",
       empty: "لا توجد تغييرات",
       loadError: "فشل تحميل الفروقات",
-      capabilityMissing: "حدّث المضيف لعرض فروقات الالتزامات.",
       commentsCapabilityMissing: "حدّث المضيف لإضافة تعليقات على فروقات الأدوار.",
     },
   },

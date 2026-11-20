@@ -521,6 +521,13 @@ export const ptBR: TranslationResources = {
   },
   workspace: {
     chatFileMenu: {
+      openDiff: "Abrir diff",
+      diffRight: "Abrir diff no painel direito",
+      diffLeft: "Abrir diff no painel esquerdo",
+      diffBottom: "Abrir diff no painel inferior",
+      diffTop: "Abrir diff no painel superior",
+      diffExplorer: "Abrir diff na barra lateral do Explorador",
+
       explorer: "Abrir na barra lateral do explorador",
       open: "Abrir",
       right: "Abrir no painel direito",
@@ -1055,6 +1062,7 @@ export const ptBR: TranslationResources = {
         },
       },
       diff: {
+        noChangesInFile: "Nenhuma alteração em {{file}}",
         openChangesTab: "Abrir a aba Alterações",
         closeChangesTab: "Fechar a aba Alterações",
         jumpToFile: {
@@ -2133,7 +2141,6 @@ export const ptBR: TranslationResources = {
       changesLabel: "Alterações",
       diffLabel: "Diff",
       changesSubtitle: "Diff da árvore de trabalho",
-      commitSubtitle: "Diff do commit",
       turnSubtitle: "Diff do turno",
       turnLabel: "Turno · {{time}}",
       uncommittedSubtitle: "Alterações não commitadas",
@@ -2141,7 +2148,6 @@ export const ptBR: TranslationResources = {
       directoryMissing: "Diretório do workspace não encontrado.",
       empty: "Nenhuma alteração",
       loadError: "Falha ao carregar diff",
-      capabilityMissing: "Atualize o host para ver diffs de commits.",
       commentsCapabilityMissing: "Atualize o host para comentar os diffs dos turnos.",
     },
   },

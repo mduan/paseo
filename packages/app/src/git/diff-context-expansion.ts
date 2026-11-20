@@ -1,3 +1,4 @@
+import type { WorkspaceFileLocation } from "@/workspace/file-open";
 import { useCallback, useMemo } from "react";
 import { create } from "zustand";
 import type { ParsedDiffFile } from "@getpaseo/protocol/messages";
@@ -6,9 +7,11 @@ import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import {
   applyDiffContextLines,
   diffGaps,
+  diffContextRanges,
   diffHunkSignature,
   gapRangeToExpand,
   type ContextLine,
+  type DiffContextRange,
   type ExpandDiffGapInput,
 } from "./diff-gaps";
 
@@ -53,6 +56,8 @@ function expandFile(file: ParsedDiffFile, expansion: FileExpansion | undefined):
   return expanded;
 }
 
+export type ExpandDiffRangeInput = Required<WorkspaceFileLocation>;
+
 /**
  * Applies the expanded context lines of one diff scope (server, checkout, compare mode)
  * to its files. A file's expansions drop once its hunks move.
@@ -62,7 +67,11 @@ export function useDiffContextExpansion(input: {
   cwd: string;
   scopeKey: string;
   files: ParsedDiffFile[];
-}): { files: ParsedDiffFile[]; onExpandGap?: (expand: ExpandDiffGapInput) => void } {
+}): {
+  files: ParsedDiffFile[];
+  onExpandGap?: (expand: ExpandDiffGapInput) => void;
+  onExpandRange?: (input: ExpandDiffRangeInput) => Promise<void>;
+} {
   const { serverId, cwd, scopeKey, files } = input;
   const supported = useHostFeature(serverId, "diffExpandContext");
   const client = useHostRuntimeClient(serverId);
@@ -80,39 +89,56 @@ export function useDiffContextExpansion(input: {
     return changed ? next : files;
   }, [expansions, files, scopeKey, supported]);
 
+  const expandRanges = useCallback(
+    async (source: ParsedDiffFile, ranges: DiffContextRange[]) => {
+      if (!client || !ranges.length) return;
+      const key = expansionKey(scopeKey, source.path);
+      const lines = new Map<number, ContextLine>();
+      for (const range of ranges) {
+        const context = await client.getDiffContextLines({
+          cwd,
+          path: source.path,
+          ref: source.targetRef,
+          startLine: range.start,
+          lineCount: range.end - range.start,
+        });
+        context.forEach((line, index) => lines.set(range.start + index, line));
+      }
+      addLines({ key, signature: diffHunkSignature(source), lines });
+    },
+    [addLines, client, cwd, scopeKey],
+  );
   const onExpandGap = useCallback(
     ({ path, gapIndex, direction }: ExpandDiffGapInput) => {
       const source = files.find((file) => file.path === path);
       const shown = expandedFiles.find((file) => file.path === path);
       const gap = shown ? diffGaps(shown)[gapIndex] : undefined;
-      if (!client || !source || !gap) return;
+      if (!source || !gap) return;
       const key = expansionKey(scopeKey, path);
       if (pendingExpansions.has(key)) return;
       pendingExpansions.add(key);
-      const range = gapRangeToExpand(gap, direction);
-      void client
-        .getDiffContextLines({
-          cwd,
-          path,
-          ref: source.targetRef,
-          startLine: range.start,
-          lineCount: range.end - range.start,
-        })
-        .then((lines) => {
-          addLines({
-            key,
-            signature: diffHunkSignature(source),
-            lines: new Map(lines.map((line, index) => [range.start + index, line])),
-          });
-          return undefined;
-        })
+      void expandRanges(source, [gapRangeToExpand(gap, direction)])
         .catch((error: unknown) => {
           console.warn("[DiffContext] Failed to expand context lines", error);
         })
         .finally(() => pendingExpansions.delete(key));
     },
-    [addLines, client, cwd, expandedFiles, files, scopeKey],
+    [expandRanges, expandedFiles, files, scopeKey],
+  );
+  const onExpandRange = useCallback(
+    async ({ path, lineStart, lineEnd }: ExpandDiffRangeInput) => {
+      const source = files.find((file) => file.path === path);
+      const shown = expandedFiles.find((file) => file.path === path);
+      if (!source || !shown) return;
+      const ranges = diffContextRanges({ file: shown, lineStart, lineEnd });
+      await expandRanges(source, ranges);
+    },
+    [expandRanges, expandedFiles, files],
   );
 
-  return { files: expandedFiles, onExpandGap: supported ? onExpandGap : undefined };
+  return {
+    files: expandedFiles,
+    onExpandGap: supported ? onExpandGap : undefined,
+    onExpandRange: supported ? onExpandRange : undefined,
+  };
 }

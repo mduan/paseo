@@ -1,5 +1,7 @@
+import { resolveWorkspaceFilePaths } from "@/workspace/file-open";
 import {
   classifyAssistantFileLink,
+  fileLinkDiffPath,
   isFileLookingAssistantToken,
   type AssistantFileLinkClassification,
   type InlinePathTarget,
@@ -33,7 +35,7 @@ export type GetDirectorySuggestions = (input: {
   query: string;
   cwd: string;
   includeFiles: true;
-  includeDirectories: false;
+  includeDirectories: boolean;
   matchMode: "suffix";
   limit: number;
 }) => Promise<DirectorySuggestionResult>;
@@ -102,6 +104,40 @@ export async function fetchDaemonResolution({
     ...target,
     path: joinWorkspacePath(trimmedRoot, match.path),
   };
+}
+
+export async function fetchFileLinkDiffTarget(input: {
+  source: AssistantFileLinkSource;
+  target: InlinePathTarget | null;
+  workspaceRoot?: string;
+  getDirectorySuggestions: GetDirectorySuggestions;
+}): Promise<InlinePathTarget | null> {
+  const { source, workspaceRoot, getDirectorySuggestions } = input;
+  if (!workspaceRoot) return null;
+  const resolution = classifyForResolution(source, { workspaceRoot });
+  let target = input.target;
+  if (!target && resolution.kind === "needsLookup") target = resolution.target;
+  if (!target && resolution.kind === "resolved" && resolution.value.kind === "file") {
+    target = resolution.value.target;
+  }
+  if (!target) return null;
+  const path = fileLinkDiffPath({ path: target.path, workspaceRoot });
+  if (!path) return null;
+  const suggestions = await getDirectorySuggestions({
+    query: joinWorkspacePath(workspaceRoot, path),
+    cwd: workspaceRoot,
+    includeFiles: true,
+    includeDirectories: true,
+    matchMode: "suffix",
+    limit: 1,
+  });
+  if (suggestions.error) throw new UnresolvedFileLinkError(getAssistantFileLinkToken(source));
+  const entry = suggestions.entries[0];
+  if (entry?.kind === "directory") {
+    const directory = resolveWorkspaceFilePaths({ path: entry.path, workspaceRoot });
+    if (directory?.relativePath === path) return null;
+  }
+  return { ...target, path };
 }
 
 export function classifyForResolution(

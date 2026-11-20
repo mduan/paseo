@@ -18,7 +18,7 @@ import {
 const MAIN_PANE = '[data-testid="workspace-pane-main"]';
 const WORKING_DIFF = '[data-testid="working-diff-panel"]';
 const DIFF_CANVAS = '[data-testid="git-diff-canvas-root"]';
-const DIFF_TAB = '[data-testid="workspace-tab-working_diff"]';
+const DIFF_TAB = '[data-testid^="workspace-tab-working_diff_"]';
 
 test("side-pane diff transitions preserve mounted work and report their real React cost", async ({
   page,

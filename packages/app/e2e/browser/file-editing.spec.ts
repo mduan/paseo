@@ -185,7 +185,14 @@ test.describe("CodeMirror workspace file editing", () => {
         await expect(fileLink).toBeVisible({ timeout: 15_000 });
         await fileLink.click({ button: "right" });
         await expect(menu).toBeVisible();
-        await expect(menu.getByRole("menuitem")).toHaveCount(5);
+        await expect(menu.getByRole("menuitem")).toHaveCount(9);
+        await expect(page.getByTestId("assistant-file-link-open-diff")).toHaveText("Open diff");
+        await expect(page.getByTestId(`assistant-file-link-open-diff-${split.axis}`)).toHaveText(
+          `Open diff in ${split.forward} pane`,
+        );
+        await expect(page.getByTestId("assistant-file-link-open-diff-explorer")).toHaveText(
+          "Open diff in Explorer sidebar",
+        );
         await expect(page.getByTestId("assistant-file-link-open-separator")).toBeVisible();
         await expect(page.getByTestId("assistant-file-link-reveal-in-file-manager")).toHaveCount(0);
         await expect(splitAction).toHaveText(`Open in ${split.forward} pane`);
@@ -225,6 +232,20 @@ test.describe("CodeMirror workspace file editing", () => {
         await expect(tabRows).toHaveCount(2);
         await expect(sourcePane.getByTestId(fileTabId)).toBeVisible();
         await expect(page.getByLabel("Line 42, column 1")).toBeVisible();
+
+        await agentTab.click();
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(fileLink).toBeVisible();
+        await fileLink.click({ button: "right" });
+        await expect(page.getByTestId("assistant-file-link-open-diff")).toBeVisible();
+        await expect(page.getByTestId("assistant-file-link-open-diff-horizontal")).toHaveCount(0);
+        await expect(page.getByTestId("assistant-file-link-open-diff-vertical")).toHaveCount(0);
+        await expect(page.getByTestId("assistant-file-link-open-diff-explorer")).toHaveCount(0);
+        await page.getByTestId("assistant-file-link-open-diff").click();
+        await expect(
+          page.getByTestId("working-diff-panel").filter({ visible: true }),
+        ).toBeVisible();
+        await expect(page.getByTestId("git-diff-scroll").filter({ visible: true })).toBeVisible();
       } finally {
         await session.cleanup();
       }
@@ -256,6 +277,7 @@ test.describe("CodeMirror workspace file editing", () => {
       await link.click({ button: "right" });
       await expect(page.getByTestId("assistant-file-link-open-horizontal")).toBeDisabled();
       await expect(page.getByTestId("assistant-file-link-open-vertical")).toBeDisabled();
+      await expect(page.getByTestId("assistant-file-link-open-diff")).toHaveCount(0);
       await expect(page.getByTestId("assistant-file-link-copy-path")).toBeEnabled();
       await expect(page.getByTestId("assistant-file-link-reveal")).toBeEnabled();
       await page.getByTestId("assistant-file-link-copy-path").click();

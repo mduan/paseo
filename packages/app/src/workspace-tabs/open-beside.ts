@@ -87,9 +87,6 @@ function canReplacePreview(input: {
   currentTarget: WorkspaceTabTarget;
   nextTarget: WorkspaceTabTarget;
 }): boolean {
-  if (input.nextTarget.kind === "working_diff") {
-    return input.currentTarget.kind === "working_diff";
-  }
   return (
     input.nextTarget.kind === "file" &&
     input.currentTarget.kind === "file" &&
@@ -122,6 +119,7 @@ export function openWorkspaceTargetAtLocation(
   const store = useWorkspaceLayoutStore.getState();
   const layout = store.layoutByWorkspace[input.workspaceKey];
   const targetAlreadyExists = Boolean(
+    input.target.kind !== "working_diff" &&
     layout &&
     collectAllTabs(layout.root).some((tab) => workspaceTabTargetsEqual(tab.target, input.target)),
   );
@@ -152,9 +150,9 @@ export function openPreferredWorkspacePreview(
   const store = useWorkspaceLayoutStore.getState();
   const layout = store.layoutByWorkspace[input.workspaceKey];
   if (!layout) return null;
-  const existing = collectAllTabs(layout.root).some((tab) =>
-    workspaceTabTargetsEqual(tab.target, input.target),
-  );
+  const existing =
+    input.target.kind !== "working_diff" &&
+    collectAllTabs(layout.root).some((tab) => workspaceTabTargetsEqual(tab.target, input.target));
   if (existing) return openPreferredWorkspaceTarget(input);
 
   const mainPane = resolveMainPane({
@@ -167,6 +165,15 @@ export function openPreferredWorkspacePreview(
       ? store.ensureSidePane(input.workspaceKey)
       : mainPane?.id;
   if (!destinationPaneId) return null;
+  if (input.target.kind === "working_diff") {
+    return store.openTab({
+      workspaceKey: input.workspaceKey,
+      target: input.target,
+      intent: "reveal",
+      placement: { mode: "pane", paneId: destinationPaneId },
+      parentTabId: input.parentTabId ?? undefined,
+    });
+  }
   const nextLayout = useWorkspaceLayoutStore.getState().layoutByWorkspace[input.workspaceKey];
   const destinationPane = nextLayout ? findPaneById(nextLayout.root, destinationPaneId) : null;
   const activeTab = nextLayout

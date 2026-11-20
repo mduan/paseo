@@ -2,7 +2,6 @@ import { agentPanelRegistration } from "@/panels/agent-panel";
 import { browserPanelRegistration } from "@/desktop/browser/panel";
 import {
   changesTreePanelRegistration,
-  commitDiffPanelRegistration,
   turnDiffPanelRegistration,
   workingDiffPanelRegistration,
 } from "@/panels/diff-panel";
@@ -33,7 +32,6 @@ export function ensurePanelsRegistered(): void {
   registerPanel(filePanelRegistration);
   registerPanel(filesPanelRegistration);
   registerPanel(pullRequestPanelRegistration);
-  registerPanel(commitDiffPanelRegistration);
   registerPanel(turnDiffPanelRegistration);
   registerPanel(workingDiffPanelRegistration);
   registerPanel(changesTreePanelRegistration);

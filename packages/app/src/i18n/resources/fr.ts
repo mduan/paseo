@@ -523,6 +523,13 @@ export const fr: TranslationResources = {
   },
   workspace: {
     chatFileMenu: {
+      openDiff: "Ouvrir le diff",
+      diffRight: "Ouvrir le diff dans le volet droit",
+      diffLeft: "Ouvrir le diff dans le volet gauche",
+      diffBottom: "Ouvrir le diff dans le volet inférieur",
+      diffTop: "Ouvrir le diff dans le volet supérieur",
+      diffExplorer: "Ouvrir le diff dans la barre latérale de l’Explorateur",
+
       explorer: "Ouvrir dans la barre latérale de l’explorateur",
       open: "Ouvrir",
       right: "Ouvrir dans le volet droit",
@@ -1064,6 +1071,7 @@ export const fr: TranslationResources = {
         },
       },
       diff: {
+        noChangesInFile: "Aucune modification dans {{file}}",
         openChangesTab: "Ouvrir l'onglet Modifications",
         closeChangesTab: "Fermer l'onglet Modifications",
         jumpToFile: {
@@ -2153,7 +2161,6 @@ export const fr: TranslationResources = {
       changesLabel: "Modifications",
       diffLabel: "Diff",
       changesSubtitle: "Différences de l'arbre de travail",
-      commitSubtitle: "Différences du commit",
       turnSubtitle: "Diff du tour",
       turnLabel: "Tour · {{time}}",
       uncommittedSubtitle: "Modifications non validées",
@@ -2161,7 +2168,6 @@ export const fr: TranslationResources = {
       directoryMissing: "Répertoire Workspace introuvable.",
       empty: "Aucune modification",
       loadError: "Échec du chargement des différences",
-      capabilityMissing: "Mettez à jour l'hôte pour voir les différences des commits.",
       commentsCapabilityMissing: "Mettez à jour l’hôte pour commenter les différences des tours.",
     },
   },

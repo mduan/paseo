@@ -1,7 +1,7 @@
 import { CheckoutDiffHistoryStatus } from "@getpaseo/protocol/messages";
 import type { ParsedDiffFile } from "@getpaseo/protocol/messages";
 import { describe, expect, it } from "vitest";
-import { retainDiffFiles, shareCheckoutDiff, shareCommitFileDiff } from "./diff-sharing";
+import { retainDiffFiles, shareCheckoutDiff } from "./diff-sharing";
 
 const file: ParsedDiffFile = {
   path: "a.ts",
@@ -161,11 +161,5 @@ describe("diff sharing", () => {
     const next = shareCheckoutDiff(previous, incoming);
     expect(next.historyStatus).toBe(CheckoutDiffHistoryStatus.NeedsMoreHistory);
     expect(next.files).toBe(previous.files);
-  });
-  it("preserves cached commit bodies and publishes null transitions", () => {
-    const previous = { file };
-    expect(shareCommitFileDiff(previous, structuredClone(previous))).toBe(previous);
-    expect(shareCommitFileDiff(previous, { file: null })).toEqual({ file: null });
-    expect(shareCommitFileDiff({ file: null }, previous)).toBe(previous);
   });
 });
