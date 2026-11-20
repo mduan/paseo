@@ -42,7 +42,7 @@ export function resolveDiffFocusInModel(model: DiffDocumentModel, mode: WorkingD
   const endLine = mode.focusLineEnd ?? mode.focusLineStart;
   let start: ReviewLineRange["end"] | undefined;
   let end: ReviewLineRange["end"] | undefined;
-  let startIndex = file.rowStart;
+  let citedIndex = file.rowStart;
   for (let index = file.rowStart; index < file.rowEnd; index += 1) {
     const row = model.rows[index];
     if (row.kind !== "line") continue;
@@ -51,13 +51,13 @@ export function resolveDiffFocusInModel(model: DiffDocumentModel, mode: WorkingD
       if (!target || target.side !== side) continue;
       if (target.lineNumber === mode.focusLineStart) {
         start = target;
-        startIndex = index;
+        citedIndex = index;
       }
       if (target.lineNumber === endLine) end = target;
     }
   }
   if (!start || !end) return { top: file.top };
-  return { top: focusScrollTop(model, file, startIndex), range: { start, end } };
+  return { top: focusScrollTop(model, file, citedIndex), range: { start, end } };
 }
 
 const FOCUS_CONTEXT_ROWS = 3;
@@ -71,13 +71,13 @@ const isChangeRow = (row: DiffDocumentModel["rows"][number]) =>
 function focusScrollTop(
   model: DiffDocumentModel,
   file: DiffDocumentModel["files"][number],
-  index: number,
+  citedIndex: number,
 ): number {
-  let anchor = index;
-  if (isChangeRow(model.rows[index])) {
+  let anchor = citedIndex;
+  if (isChangeRow(model.rows[citedIndex])) {
     while (
       anchor > file.rowStart &&
-      index - anchor < FOCUS_MAX_CHANGE_ROWS &&
+      citedIndex - anchor < FOCUS_MAX_CHANGE_ROWS &&
       isChangeRow(model.rows[anchor - 1])
     ) {
       anchor -= 1;
