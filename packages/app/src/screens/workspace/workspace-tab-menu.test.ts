@@ -1,3 +1,4 @@
+import { encodeFilePathForPathSegment } from "@/utils/host-routes";
 import { describe, expect, it, vi } from "vitest";
 import {
   buildWorkspaceDesktopTabActions,
@@ -579,7 +580,9 @@ describe("buildWorkspaceTabMenuEntries", () => {
       onCloseOtherTabs: vi.fn(),
     });
 
-    expect(actions.closeButtonTestId).toMatch(/^workspace-working-diff-close-/);
+    expect(actions.closeButtonTestId).toBe(
+      `workspace-working-diff-close-${encodeFilePathForPathSegment("working_diff_abc")}`,
+    );
     expect(actions.menuEntries).not.toContainEqual(
       expect.objectContaining({ kind: "item", key: "copy-file-path" }),
     );

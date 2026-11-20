@@ -7,6 +7,7 @@ import { defaultWorkspaceLayoutIds } from "@/stores/workspace-layout-ids";
 import type { WorkspaceLayoutNodeIdPrefix } from "@/stores/workspace-layout-ids";
 import {
   buildDeterministicWorkspaceTabId,
+  createWorkspaceTabId,
   normalizeWorkspaceTabTarget,
   workspaceTabTargetsEqual,
 } from "@/workspace-tabs/identity";
@@ -103,15 +104,7 @@ interface InsertSplitInternalResult {
   newPaneId: string;
 }
 
-/**
- * Where an open wants its tab, and how hard it wants it there.
- *
- * The distinction only shows up when the tab already exists somewhere. A user who
- * picks Changes from a specific pane's `+` menu is placing it there and expects it
- * to arrive. A file link in an agent's output is a supporting open with an opinion
- * about new tabs only — it must never yank a tab out from under the pane the user
- * deliberately moved it to.
- */
+/** Diff reuse is pane-local; other targets move only for explicit pane placement. */
 export type WorkspaceTabPlacement =
   /** Pane-local affordance: new tabs open here, existing tabs move here. */
   | { mode: "pane"; paneId: string }
@@ -382,7 +375,7 @@ function normalizeWorkspaceTab(value: unknown): WorkspaceTab | null {
   if (!persistedTabId && target.kind === "new_tab") {
     return null;
   }
-  const tabId = persistedTabId ?? buildDeterministicWorkspaceTabId(target);
+  const tabId = persistedTabId ?? createWorkspaceTabId(target);
   if (!tabId) {
     return null;
   }
@@ -1404,14 +1397,14 @@ function insertNewTabIntoPane(
   };
 }
 
-function findExistingTabForTarget(root: SplitNodeInternal, target: WorkspaceTabTarget) {
-  if (target.kind === "new_tab") {
-    return null;
-  }
-  const targetIdentity = panelResourceKey(target);
-  return (
-    collectAllTabs(root).find((tab) => panelResourceKey(tab.target) === targetIdentity) ?? null
-  );
+function findExistingTabForTarget(input: OpenTabInLayoutInput) {
+  if (input.target.kind === "new_tab") return null;
+  const layout = asInternalLayout(input.layout);
+  const pane = resolvePlacementPane({ ...input, layout });
+  const tabs =
+    input.target.kind === "working_diff" ? (pane?.tabs ?? []) : collectAllTabs(layout.root);
+  const targetIdentity = panelResourceKey(input.target);
+  return tabs.find((tab) => panelResourceKey(tab.target) === targetIdentity) ?? null;
 }
 
 function updateExistingTabTarget(
@@ -1434,8 +1427,7 @@ function updateExistingTabTarget(
 }
 
 export function openTabInLayoutFocused(input: OpenTabInLayoutInput): OpenTabInLayoutResult | null {
-  const layout = asInternalLayout(input.layout);
-  const existingTab = findExistingTabForTarget(layout.root, input.target);
+  const existingTab = findExistingTabForTarget(input);
   if (existingTab) {
     const nextLayout = updateExistingTabTarget(input.layout, existingTab, input.target);
     return {
@@ -1450,28 +1442,20 @@ export function openTabInLayoutFocused(input: OpenTabInLayoutInput): OpenTabInLa
 
   return insertNewTabIntoPane({
     ...input,
-    createTabId: () => buildDeterministicWorkspaceTabId(input.target),
+    createTabId: () => createWorkspaceTabId(input.target),
     focus: true,
   });
 }
 
-/** Always allocates an independent tab instance. */
+/** Diff opens reuse the instance in the destination pane. */
 export function createTabInLayout(input: CreateTabInLayoutInput): OpenTabInLayoutResult | null {
+  if (input.target.kind === "working_diff") return revealTargetInLayout(input);
   return insertNewTabIntoPane({ ...input, focus: true });
 }
 
 /** Reveals an equivalent target, or creates it when absent. */
 export function revealTargetInLayout(input: CreateTabInLayoutInput): OpenTabInLayoutResult | null {
-  const root = asInternalLayout(input.layout).root;
-  const requestedPane =
-    input.placement.mode === "pane" ? findPaneById(root, input.placement.paneId) : null;
-  const localDiff =
-    input.target.kind === "working_diff" && requestedPane
-      ? collectAllTabs(root).find(
-          (tab) => requestedPane.tabIds.includes(tab.tabId) && tab.target.kind === "working_diff",
-        )
-      : null;
-  const existingTab = localDiff ?? findExistingTabForTarget(root, input.target);
+  const existingTab = findExistingTabForTarget(input);
   if (existingTab) {
     return {
       tabId: existingTab.tabId,
@@ -1482,9 +1466,10 @@ export function revealTargetInLayout(input: CreateTabInLayoutInput): OpenTabInLa
       }),
     };
   }
-  return createTabInLayout({
+  return insertNewTabIntoPane({
     ...input,
-    createTabId: () => buildDeterministicWorkspaceTabId(input.target),
+    createTabId: () => createWorkspaceTabId(input.target),
+    focus: true,
   });
 }
 
@@ -1516,8 +1501,7 @@ function revealExistingTab(input: {
 export function openTabInLayoutBackground(
   input: OpenTabInLayoutInput,
 ): OpenTabInLayoutResult | null {
-  const layout = asInternalLayout(input.layout);
-  const existingTab = findExistingTabForTarget(layout.root, input.target);
+  const existingTab = findExistingTabForTarget(input);
   if (existingTab) {
     return {
       tabId: existingTab.tabId,
@@ -1527,7 +1511,7 @@ export function openTabInLayoutBackground(
 
   return insertNewTabIntoPane({
     ...input,
-    createTabId: () => buildDeterministicWorkspaceTabId(input.target),
+    createTabId: () => createWorkspaceTabId(input.target),
     focus: false,
   });
 }
@@ -1709,14 +1693,23 @@ export function retargetTabInLayout(
     };
   }
 
-  const existingTargetTab =
-    collectAllTabs(layout.root).find(
-      (tab) => tab.tabId !== input.tabId && workspaceTabTargetsEqual(tab.target, input.target),
-    ) ?? null;
+  if (currentTab?.target.kind === "working_diff" && input.target.kind === "working_diff") {
+    return {
+      tabId: input.tabId,
+      layout: updateExistingTabTarget(input.layout, currentTab, input.target),
+    };
+  }
+  const existingTargetTab = collectAllTabs(layout.root).find((tab) => {
+    if (tab.tabId === input.tabId) return false;
+    if (input.target.kind === "working_diff") {
+      return pane.tabIds.includes(tab.tabId) && tab.target.kind === "working_diff";
+    }
+    return workspaceTabTargetsEqual(tab.target, input.target);
+  });
   if (existingTargetTab) {
     const nextLayout =
       closeTabInLayout({
-        layout: input.layout,
+        layout: updateExistingTabTarget(input.layout, existingTargetTab, input.target),
         tabId: input.tabId,
         explorerSidebarPaneId: input.explorerSidebarPaneId,
       }) ?? input.layout;
@@ -1731,9 +1724,7 @@ export function retargetTabInLayout(
   }
 
   const nextTabId =
-    currentTab?.target.kind === "draft"
-      ? input.tabId
-      : buildDeterministicWorkspaceTabId(input.target);
+    currentTab?.target.kind === "draft" ? input.tabId : createWorkspaceTabId(input.target);
 
   return {
     // Preserve draft-origin tab ids so draft->entity transitions keep the same
@@ -1758,7 +1749,24 @@ export function replaceTabTargetInLayout(
   input: ReplaceTabTargetInLayoutInput,
 ): RetargetTabInLayoutResult | null {
   const layout = asInternalLayout(input.layout);
-  if (!findPaneContainingTab(layout.root, input.tabId)) return null;
+  const pane = findPaneContainingTab(layout.root, input.tabId);
+  if (!pane) return null;
+  const existingDiff =
+    input.target.kind === "working_diff" &&
+    collectAllTabs(layout.root).find(
+      (tab) =>
+        tab.tabId !== input.tabId &&
+        pane.tabIds.includes(tab.tabId) &&
+        tab.target.kind === "working_diff",
+    );
+  if (existingDiff) {
+    const replacement = retargetTabInLayout({ ...input, explorerSidebarPaneId: null });
+    if (!replacement) return null;
+    return {
+      ...replacement,
+      layout: { ...replacement.layout, focusedPaneId: input.layout.focusedPaneId },
+    };
+  }
   const currentTab = collectAllTabs(layout.root).find((tab) => tab.tabId === input.tabId) ?? null;
   if (currentTab && workspaceTabTargetsEqual(currentTab.target, input.target)) {
     if (input.state === undefined) {
@@ -1788,7 +1796,7 @@ export function replaceTabTargetInLayout(
   ) {
     tabId = input.tabId;
   } else if (input.target.kind === "draft") {
-    tabId = buildDeterministicWorkspaceTabId(input.target);
+    tabId = createWorkspaceTabId(input.target);
   }
   const parentTabIdByTabId = transferReplacedTabParent({
     parentTabIdByTabId: input.layout.parentTabIdByTabId,
@@ -2304,7 +2312,7 @@ function openEntityTabWithoutFocusing(input: {
       now: Date.now(),
       placement: AMBIENT_PLACEMENT,
       explorerSidebarPaneId: input.explorerSidebarPaneId,
-      createTabId: () => buildDeterministicWorkspaceTabId(input.target),
+      createTabId: () => createWorkspaceTabId(input.target),
       focus: false,
     })?.layout ?? input.layout
   );

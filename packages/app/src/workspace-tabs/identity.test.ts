@@ -1,6 +1,7 @@
 import { describe, expect, it, test } from "vitest";
 import {
   buildDeterministicWorkspaceTabId,
+  createWorkspaceTabId,
   normalizeWorkspaceTabTarget,
   workspaceTabTargetsEqual,
 } from "./identity";
@@ -86,19 +87,12 @@ describe("working diff tab identity", () => {
         focusRequestId: 1,
       },
     );
-    const workingDiffId = buildDeterministicWorkspaceTabId(target);
-    const otherFocusId = buildDeterministicWorkspaceTabId({
-      ...target,
-      focusPath: "src/other.ts",
-    });
-    const fileId = buildDeterministicWorkspaceTabId({
-      kind: "file",
-      path: target.focusPath,
-    });
-
-    expect(workingDiffId).toBe("working_diff");
-    expect(workingDiffId).toBe(otherFocusId);
-    expect(workingDiffId).not.toBe(fileId);
+    const firstId = createWorkspaceTabId(target);
+    const secondId = createWorkspaceTabId(target);
+    expect(firstId).not.toBe(secondId);
+    expect(() => buildDeterministicWorkspaceTabId(target)).toThrow(
+      "Diff tabs do not have deterministic target identities",
+    );
   });
 });
 

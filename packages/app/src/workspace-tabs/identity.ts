@@ -226,7 +226,7 @@ export function buildDeterministicWorkspaceTabId(target: WorkspaceTabTarget): st
     return `turn_diff_${target.agentId.length}_${target.agentId}_${target.turnId}`;
   }
   if (target.kind === "working_diff") {
-    return "working_diff";
+    throw new Error("Diff tabs do not have deterministic target identities");
   }
   if (target.kind === "changes_tree" || target.kind === "files" || target.kind === "pull_request") {
     return target.kind;
@@ -316,4 +316,18 @@ function trimOptionalString(value: string | null | undefined): string | null {
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+export function createWorkspaceTabInstanceId(): string {
+  const value =
+    typeof globalThis.crypto?.randomUUID === "function"
+      ? globalThis.crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `tab_${value}`;
+}
+
+export function createWorkspaceTabId(target: WorkspaceTabTarget): string {
+  return target.kind === "working_diff"
+    ? createWorkspaceTabInstanceId()
+    : buildDeterministicWorkspaceTabId(target);
 }

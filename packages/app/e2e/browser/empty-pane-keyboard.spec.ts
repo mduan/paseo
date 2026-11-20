@@ -57,7 +57,7 @@ test.describe("New tab keyboard launcher", () => {
       await page.keyboard.press("Enter");
 
       await expect(
-        page.getByTestId("workspace-tab-working_diff").filter({ visible: true }),
+        page.getByTestId(/^workspace-tab-working_diff_/).filter({ visible: true }),
       ).toBeVisible({ timeout: 30_000 });
     } finally {
       await workspace.cleanup();

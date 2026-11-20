@@ -1,3 +1,9 @@
+import { FilePaneAxis } from "@/workspace/file-open/pane";
+import {
+  openWorkspaceTargetAtLocation,
+  openWorkspaceTargetInAdjacentPane,
+  openPreferredWorkspacePreview,
+} from "./open-beside";
 import { TurnDiffOpenLocation } from "@/hooks/use-settings/storage";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -427,5 +433,117 @@ describe("openChatDiff", () => {
     const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY]!;
     expect(findPaneById(layout.root, layout.focusedPaneId)?.focusedTabId).toBe(tabId);
     expect(usePanelStore.getState().mobilePanel.target).toBe("agent");
+  });
+});
+
+describe("Diff destinations with two panes", () => {
+  function openTwoDiffs() {
+    const store = useWorkspaceLayoutStore.getState();
+    const sourceTabId = store.openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "agent", agentId: "chat" },
+      intent: "reveal",
+    })!;
+    const mainDiff = store.openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "working_diff", focusPath: "main.ts" },
+      intent: "reveal",
+      placement: { mode: "pane", paneId: "main" },
+    })!;
+    const paneId = store.ensureSidePane(WORKSPACE_KEY)!;
+    const sideDiff = store.openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "working_diff", focusPath: "side.ts" },
+      intent: "reveal",
+      placement: { mode: "pane", paneId },
+    })!;
+    store.focusTab(WORKSPACE_KEY, sourceTabId);
+    return { store, sourceTabId, mainDiff, sideDiff, paneId };
+  }
+
+  it("keeps Open beside in the side pane even when the same Diff target is already in main", () => {
+    const { mainDiff, sideDiff, sourceTabId, paneId } = openTwoDiffs();
+    const target = { kind: "working_diff" as const, focusPath: "main.ts" };
+    expect(
+      openWorkspaceTargetAtLocation({
+        workspaceKey: WORKSPACE_KEY,
+        isCompact: false,
+        parentTabId: sourceTabId,
+        target,
+        location: "side",
+      }),
+    ).toBe(sideDiff);
+    expect(
+      openWorkspaceTargetInAdjacentPane({
+        workspaceKey: WORKSPACE_KEY,
+        parentTabId: sourceTabId,
+        target: { ...target, focusPath: "next.ts", focusRequestId: 3 },
+        axis: FilePaneAxis.Horizontal,
+      }),
+    ).toBe(sideDiff);
+    const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY];
+    expect(findPaneById(layout.root, "main")?.tabIds).toContain(mainDiff);
+    expect(findPaneById(layout.root, paneId)?.tabIds).toContain(sideDiff);
+    expect(
+      collectAllTabs(layout.root).filter((tab) => tab.target.kind === "working_diff"),
+    ).toHaveLength(2);
+  });
+
+  it.each([false, true])(
+    "routes the Changes command to its preferred pane with side=%s",
+    (diffs) => {
+      const { mainDiff, sideDiff, paneId } = openTwoDiffs();
+      const expected = diffs ? sideDiff : mainDiff;
+      expect(
+        openWorkspaceChanges({
+          workspaceKey: WORKSPACE_KEY,
+          isCompact: false,
+          supportsPaneSplits: true,
+          checkout: CHECKOUT,
+          preferences: { ...DEFAULT_APP_SETTINGS.openInSidePane, diffs },
+        }),
+      ).toBe(expected);
+      const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY];
+      expect(findPaneById(layout.root, "main")?.tabIds).toContain(mainDiff);
+      expect(findPaneById(layout.root, paneId)?.tabIds).toContain(sideDiff);
+    },
+  );
+
+  it("reuses the main pane's background Diff for an Explorer selection", () => {
+    const { store, mainDiff, sideDiff } = openTwoDiffs();
+    const file = store.openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "file", path: "readme.md" },
+      intent: "reveal",
+      placement: { mode: "pane", paneId: "main" },
+    });
+    const target = {
+      kind: "working_diff" as const,
+      focusPath: "selected.ts",
+      focusRequestId: 4,
+      focusLineStart: 12,
+    };
+    expect(
+      openPreferredWorkspacePreview({
+        workspaceKey: WORKSPACE_KEY,
+        isCompact: false,
+        serverId: "server-1",
+        workspaceId: "workspace-1",
+        explorerSidebarPaneId: "explorer",
+        lastMainPaneId: "main",
+        source: "diffs",
+        preferences: DEFAULT_APP_SETTINGS.openInSidePane,
+        target,
+      }),
+    ).toBe(mainDiff);
+    const tabs = collectAllTabs(
+      useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY].root,
+    );
+    expect(tabs.find((tab) => tab.tabId === mainDiff)?.target).toEqual(target);
+    expect(tabs.find((tab) => tab.tabId === sideDiff)?.target).toEqual({
+      kind: "working_diff",
+      focusPath: "side.ts",
+    });
+    expect(tabs.some((tab) => tab.tabId === file)).toBe(true);
   });
 });

@@ -448,7 +448,7 @@ test("changes file actions open below the right-click without a reserved kebab",
   await expect(page.getByTestId("workspace-file-pane")).toBeVisible();
   await expect(page.getByTestId("workspace-tab-file_src/use-mounted-tab-set.ts")).toBeVisible();
 
-  await page.getByTestId("workspace-tab-working_diff").click();
+  await page.getByTestId(/^workspace-tab-working_diff_/).click();
   await page.getByTestId("diff-file-0-toggle").click({ button: "right" });
   await page.getByText("Copy file path", { exact: true }).click();
   await expect
@@ -1154,7 +1154,7 @@ test("creates, cancels, edits, and deletes a review while keeping Changes focuse
   const workspace = await createWorkspaceWithMountedTabDiff();
   await useUnwrappedDiffLines(page);
   await openWorkspaceChanges(page, workspace);
-  const changesTab = page.getByTestId("workspace-tab-working_diff").filter({ visible: true });
+  const changesTab = page.getByTestId(/^workspace-tab-working_diff_/).filter({ visible: true });
   const focusedBackground = await changesTab.evaluate(
     (element) => getComputedStyle(element).backgroundColor,
   );
