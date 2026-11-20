@@ -61,13 +61,13 @@ export function resolveDiffFocusInModel(model: DiffDocumentModel, mode: WorkingD
 }
 
 const FOCUS_CONTEXT_ROWS = 3;
-// ponytail: a row cap instead of a viewport fraction keeps a long change from pushing the cited line off screen.
+// ponytail: row cap, not a viewport fraction — keeps a long change from pushing the cited line off screen.
 const FOCUS_MAX_CHANGE_ROWS = 12;
 
 const isChangeRow = (row: DiffDocumentModel["rows"][number]) =>
   row.kind === "line" && row.cells.some((cell) => cell?.type === "add" || cell?.type === "remove");
 
-/** Scrolls so the cited line's change, plus a few rows of context, sits above it. */
+/** Scroll top that shows the cited line's change and a few context rows above it. */
 function focusScrollTop(
   model: DiffDocumentModel,
   file: DiffDocumentModel["files"][number],
