@@ -1716,7 +1716,6 @@ export function ChangesSurface({
       <LargeDiffGate
         files={files}
         comparisonKey={comparisonKey}
-        focusPath={preparedFocus.focusPath}
         refs={comparisonRefs}
         onShowDiff={handleCollapseAllFiles}
       >

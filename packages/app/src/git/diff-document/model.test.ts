@@ -882,11 +882,20 @@ function reviewActionsWithEditor(
 }
 
 describe("file link diff targets", () => {
-  it("waits for the document model before consuming navigation", () => {
-    const model = buildDiffDocumentModel(input({ files: [] }));
-    expect(
-      resolveDiffFocusInModel(model, { kind: "working", focusPath: "src/a.ts", focusLineStart: 1 }),
-    ).toBeUndefined();
+  it("retains the cited line while waiting for the document model", () => {
+    const mode: Parameters<typeof resolveDiffFocusInModel>[1] = {
+      kind: "working",
+      focusPath: "src/a.ts",
+      focusLineStart: 1,
+      focusLineEnd: 1,
+    };
+    const waiting = buildDiffDocumentModel(input({ files: [] }));
+    expect(resolveDiffFocusInModel(waiting, mode)).toBeUndefined();
+
+    const shown = buildDiffDocumentModel(input());
+    const target = resolveDiffFocusInModel(shown, mode);
+    expect(target?.range?.start.key).toBe("src/a.ts:new:1");
+    expect(target?.range?.end.key).toBe("src/a.ts:new:1");
   });
 
   it("matches both renamed paths, preferring a current path", () => {
