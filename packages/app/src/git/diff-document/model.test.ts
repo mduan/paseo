@@ -879,6 +879,13 @@ function reviewActionsWithEditor(
 }
 
 describe("file link diff targets", () => {
+  it("waits for the document model before consuming navigation", () => {
+    const model = buildDiffDocumentModel(input({ files: [] }));
+    expect(
+      resolveDiffFocusInModel(model, { kind: "working", focusPath: "src/a.ts", focusLineStart: 1 }),
+    ).toBeUndefined();
+  });
+
   it("matches both renamed paths, preferring a current path", () => {
     const renamed = { ...file("src/new.ts"), oldPath: "src/old.ts" };
     const current = file("src/old.ts");
@@ -897,7 +904,7 @@ describe("file link diff targets", () => {
       focusPath: changed.path,
       focusLineStart: 1,
     });
-    expect(newTarget.range?.end.key).toBe("src/a.ts:new:1");
+    expect(newTarget?.range?.end.key).toBe("src/a.ts:new:1");
     const oldRange = resolveDiffFocusRange(deleted, { path: deleted.path, lineStart: 1 });
     expect(oldRange).toEqual({ path: deleted.path, lineStart: 1, lineEnd: 1 });
     const oldTarget = resolveDiffFocusInModel(model, {
@@ -905,7 +912,7 @@ describe("file link diff targets", () => {
       focusPath: deleted.path,
       focusLineStart: oldRange?.lineStart,
     });
-    expect(oldTarget.range?.end.key).toBe("deleted.ts:old:1");
+    expect(oldTarget?.range?.end.key).toBe("deleted.ts:old:1");
   });
 
   it("expands unchanged lines in place and resolves the entire partly changed range", () => {
@@ -928,8 +935,8 @@ describe("file link diff targets", () => {
       focusLineStart: 1,
       focusLineEnd: 4,
     });
-    expect(target.range?.start).toMatchObject({ side: "new", lineNumber: 1 });
-    expect(target.range?.end).toMatchObject({ side: "new", lineNumber: 4 });
+    expect(target?.range?.start).toMatchObject({ side: "new", lineNumber: 1 });
+    expect(target?.range?.end).toMatchObject({ side: "new", lineNumber: 4 });
     expect(expanded.hunks).toHaveLength(1);
   });
 
@@ -974,7 +981,7 @@ describe("file link diff targets", () => {
         kind: "working",
         focusPath: source.path,
         focusLineStart: 1,
-      }).range,
+      })?.range,
     ).toBeUndefined();
   });
 });

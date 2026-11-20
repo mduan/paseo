@@ -34,6 +34,7 @@ export function diffFocusNeedsExpansion(
 }
 
 export function resolveDiffFocusInModel(model: DiffDocumentModel, mode: WorkingDiffMode) {
+  if (!model.files.length) return undefined;
   const file = model.files.find((entry) => entry.path === mode.focusPath);
   if (!file) return { top: 0 };
   if (!mode.focusLineStart || file.isCollapsed) return { top: file.top };
