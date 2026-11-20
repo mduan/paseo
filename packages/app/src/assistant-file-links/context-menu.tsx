@@ -1,3 +1,4 @@
+import { useFetchQuery } from "@/data/query";
 import { useState, type PropsWithChildren } from "react";
 import type { ViewStyle } from "react-native";
 import { withUnistyles } from "react-native-unistyles";
@@ -17,9 +18,13 @@ import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import { FilePaneAxis, resolveFilePanePlacement } from "@/workspace/file-open/pane";
 import type { Theme } from "@/styles/theme";
-import { fileLinkDiffPath, normalizeInlinePathTarget, type InlinePathTarget } from "./parse";
+import { normalizeInlinePathTarget, type InlinePathTarget } from "./parse";
 import { useAssistantFileLinkResolverContext } from "./provider";
-import type { AssistantFileLinkSource } from "./resolver";
+import {
+  fetchFileLinkDiffTarget,
+  getAssistantFileLinkToken,
+  type AssistantFileLinkSource,
+} from "./resolver";
 import { useRevealInFileManager } from "@/workspace/open-in-file-manager/reveal";
 import { useStableEvent } from "@/hooks/use-stable-event";
 
@@ -72,7 +77,7 @@ function FileLinkMenuContent({
   const { t } = useTranslation();
   const pane = usePaneContext();
   const isCompact = useIsCompactFormFactor();
-  const { configRef } = useAssistantFileLinkResolverContext();
+  const { configRef, getDirectorySuggestions } = useAssistantFileLinkResolverContext();
   const workspaceRoot = configRef.current.workspaceRoot;
   const revealFileInFileManager = useRevealInFileManager({
     serverId: pane.serverId,
@@ -81,8 +86,21 @@ function FileLinkMenuContent({
   const normalized = target ? normalizeInlinePathTarget(target.path, workspaceRoot) : undefined;
   const filePath = normalized?.file;
   const path = filePath ?? normalized?.directory;
-  const diffPath =
-    target && workspaceRoot ? fileLinkDiffPath({ path: target.path, workspaceRoot }) : undefined;
+  const { data: diffTarget } = useFetchQuery({
+    dataShape: "value",
+    staleTimeMs: 0,
+    queryKey: [
+      "assistantFileLinkDiff",
+      pane.serverId,
+      workspaceRoot,
+      getAssistantFileLinkToken(source),
+      target?.path,
+    ],
+    queryFn: () =>
+      fetchFileLinkDiffTarget({ source, target, workspaceRoot, getDirectorySuggestions }),
+    enabled: Boolean(target || resolutionFailed),
+    retry: false,
+  });
   const workspaceKey = buildWorkspaceTabPersistenceKey({
     serverId: pane.serverId,
     workspaceId: pane.workspaceId,
@@ -116,7 +134,7 @@ function FileLinkMenuContent({
   const openHorizontal = useStableEvent(() => openInPane(FilePaneAxis.Horizontal));
   const openVertical = useStableEvent(() => openInPane(FilePaneAxis.Vertical));
   const openDiff = useStableEvent((destination: TurnDiffOpenLocation) => {
-    if (!diffPath || !target) return;
+    if (!diffTarget) return;
     openChatDiff({
       isCompact,
       workspaceKey,
@@ -124,9 +142,9 @@ function FileLinkMenuContent({
       destination,
       target: {
         kind: "working_diff",
-        focusPath: diffPath,
-        focusLineStart: target.lineStart,
-        focusLineEnd: target.lineEnd,
+        focusPath: diffTarget.path,
+        focusLineStart: diffTarget.lineStart,
+        focusLineEnd: diffTarget.lineEnd,
         focusRequestId: Date.now(),
       },
     });
@@ -165,7 +183,7 @@ function FileLinkMenuContent({
           </ContextMenuItem>
         </>
       ) : null}
-      {diffPath ? (
+      {diffTarget ? (
         <FileLinkDiffMenuItems
           isCompact={isCompact}
           horizontal={horizontal}
