@@ -5,7 +5,10 @@ import {
   type SidebarWorkspaceEntry,
 } from "@/hooks/use-sidebar-workspaces-list";
 import type { WorkspaceDescriptor } from "@/stores/session-store";
-import type { WorkspaceArchiveTarget } from "@/workspace/workspace-archive";
+import {
+  confirmRunningWorkspaceArchive,
+  type WorkspaceArchiveTarget,
+} from "@/workspace/workspace-archive";
 
 export interface ProjectWorkspaceArchiveEntry extends Pick<
   SidebarWorkspaceEntry,
@@ -33,11 +36,20 @@ type ConfirmWorktreeArchive = typeof confirmRiskyWorktreeArchive;
 
 export async function selectProjectWorkspacesToArchive(
   workspaces: ProjectWorkspaceArchiveEntry[],
-  confirmWorktreeArchive: ConfirmWorktreeArchive = confirmRiskyWorktreeArchive,
+  {
+    confirmWorktreeArchive = confirmRiskyWorktreeArchive,
+    confirmRunningArchive = confirmRunningWorkspaceArchive,
+  }: {
+    confirmWorktreeArchive?: ConfirmWorktreeArchive;
+    confirmRunningArchive?: typeof confirmRunningWorkspaceArchive;
+  } = {},
 ): Promise<WorkspaceArchiveTarget[]> {
   const confirmed: WorkspaceArchiveTarget[] = [];
 
   for (const workspace of workspaces) {
+    if (!(await confirmRunningArchive(workspace))) {
+      continue;
+    }
     if (workspace.workspaceKind === "worktree") {
       const shouldArchive = await confirmWorktreeArchive({
         workspaceName: workspace.name,

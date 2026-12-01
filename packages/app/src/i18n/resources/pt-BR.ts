@@ -1437,6 +1437,9 @@ export const ptBR: TranslationResources = {
         hiding: "Ocultando...",
       },
       confirmations: {
+        archiveRunningTitle: "Arquivar espaço de trabalho com agentes em execução?",
+        archiveRunningMessage:
+          'O espaço de trabalho "{{workspaceName}}" tem agentes em execução. Arquivá-lo irá interrompê-los.',
         hideTitle: "Ocultar workspace?",
         hideMessage:
           'Ocultar "{{workspaceName}}" da barra lateral?\n\nOs arquivos no disco não serão alterados.',

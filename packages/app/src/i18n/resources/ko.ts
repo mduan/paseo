@@ -1417,6 +1417,9 @@ export const ko: TranslationResources = {
         hiding: "숨기는 중...",
       },
       confirmations: {
+        archiveRunningTitle: "실행 중인 에이전트가 있는 워크스페이스를 보관할까요?",
+        archiveRunningMessage:
+          '워크스페이스 "{{workspaceName}}"에 실행 중인 에이전트가 있습니다. 보관하면 중지됩니다.',
         hideTitle: "워크스페이스를 숨길까요?",
         hideMessage:
           '"{{workspaceName}}"을(를) 사이드바에서 숨길까요?\n\n디스크의 파일은 변경되지 않습니다.',

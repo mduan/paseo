@@ -1447,6 +1447,9 @@ export const es: TranslationResources = {
         hiding: "Ocultación...",
       },
       confirmations: {
+        archiveRunningTitle: "¿Archivar el espacio de trabajo con agentes en ejecución?",
+        archiveRunningMessage:
+          'El espacio de trabajo "{{workspaceName}}" tiene agentes en ejecución. Al archivarlo se detendrán.',
         hideTitle: "¿Ocultar espacio de trabajo?",
         hideMessage:
           '¿Ocultar "{{workspaceName}}" de la barra lateral?\n\nLos archivos en el disco no se cambiarán.',

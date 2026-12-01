@@ -1409,6 +1409,9 @@ export const ar: TranslationResources = {
         hiding: "إخفاء...",
       },
       confirmations: {
+        archiveRunningTitle: "هل تريد أرشفة مساحة عمل بها وكلاء قيد التشغيل؟",
+        archiveRunningMessage:
+          'تحتوي مساحة العمل "{{workspaceName}}" على وكلاء قيد التشغيل. ستؤدي أرشفتها إلى إيقافهم.',
         hideTitle: "إخفاء مساحة العمل؟",
         hideMessage:
           'إخفاء "{{workspaceName}}" من الشريط الجانبي؟\n\n لن يتم تغيير الملفات الموجودة على القرص.',

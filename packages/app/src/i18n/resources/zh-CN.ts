@@ -1399,6 +1399,8 @@ export const zhCN: TranslationResources = {
         hiding: "正在隐藏...",
       },
       confirmations: {
+        archiveRunningTitle: "归档有运行中 Agent 的工作区？",
+        archiveRunningMessage: "工作区“{{workspaceName}}”中有正在运行的 Agent。归档将停止它们。",
         hideTitle: "隐藏 workspace？",
         hideMessage: "从侧边栏隐藏「{{workspaceName}}」？\n\n磁盘上的文件不会被更改。",
         hideConfirm: "隐藏",

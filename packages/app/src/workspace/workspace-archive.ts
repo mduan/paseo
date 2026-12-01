@@ -9,6 +9,7 @@ import { resolveWorkspaceMapKeyByIdentity } from "@/utils/workspace-identity";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import { i18n } from "@/i18n/i18next";
+import { confirmDialog } from "@/utils/confirm-dialog";
 
 function purgeArchivedWorkspaceState(input: { serverId: string; workspaceId: string }): void {
   const workspaceKey = buildWorkspaceTabPersistenceKey(input);
@@ -20,6 +21,29 @@ function purgeArchivedWorkspaceState(input: { serverId: string; workspaceId: str
 export interface WorkspaceArchiveTarget {
   serverId: string;
   workspaceId: string;
+}
+
+export async function confirmRunningWorkspaceArchive(
+  input: WorkspaceArchiveTarget & { name: string },
+  confirm: typeof confirmDialog = confirmDialog,
+): Promise<boolean> {
+  const agents = useSessionStore.getState().sessions[input.serverId]?.agents;
+  const hasRunningAgents = Array.from(agents?.values() ?? []).some(
+    (agent) =>
+      agent.workspaceId === input.workspaceId && !agent.archivedAt && agent.status === "running",
+  );
+  if (!hasRunningAgents) {
+    return true;
+  }
+  return confirm({
+    title: i18n.t("sidebar.workspace.confirmations.archiveRunningTitle"),
+    message: i18n.t("sidebar.workspace.confirmations.archiveRunningMessage", {
+      workspaceName: input.name,
+    }),
+    confirmLabel: i18n.t("sidebar.workspace.actions.archive"),
+    cancelLabel: i18n.t("sidebar.workspace.confirmations.cancel"),
+    destructive: true,
+  });
 }
 
 interface WorkspaceArchiveClient {

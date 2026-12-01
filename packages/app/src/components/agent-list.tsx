@@ -44,7 +44,7 @@ import { deriveSidebarStateBucket } from "@/utils/sidebar-agent-state";
 import { STATUS_BUCKET_LABELS } from "@/hooks/sidebar-status-view-model";
 import type { SurfaceBackdrop } from "@/styles/surface-backdrop";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
-import { useArchiveAgent } from "@/hooks/use-archive-agent";
+import { confirmRunningAgentArchive, useArchiveAgent } from "@/hooks/use-archive-agent";
 import { HighlightedText } from "@/components/ui/highlighted-text";
 import { formatSessionCost, resolveAgentCostBreakdown } from "@/components/agent-cost";
 import { formatThinkingOptionLabel } from "@/agent-controls/labels";
@@ -581,7 +581,12 @@ export function AgentList({
         setActionAgent(agent);
         return;
       }
-      void archiveAgent({ serverId: agent.serverId, agentId: agent.id }).catch(() => {});
+      void (async () => {
+        const input = { serverId: agent.serverId, agentId: agent.id };
+        if (await confirmRunningAgentArchive(input)) {
+          await archiveAgent(input);
+        }
+      })().catch(() => {});
     },
     [archiveAgent],
   );
@@ -612,7 +617,12 @@ export function AgentList({
       return;
     }
     // Timeout errors are swallowed — the daemon will still process the archive
-    void archiveAgent({ serverId: actionAgent.serverId, agentId: actionAgent.id }).catch(() => {});
+    void (async () => {
+      const input = { serverId: actionAgent.serverId, agentId: actionAgent.id };
+      if (await confirmRunningAgentArchive(input)) {
+        await archiveAgent(input);
+      }
+    })().catch(() => {});
     setActionAgent(null);
   }, [actionAgent, actionClient, archiveAgent]);
 

@@ -9,6 +9,8 @@ import {
 } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useSessionStore } from "@/stores/session-store";
+import { confirmDialog } from "@/utils/confirm-dialog";
+import { i18n } from "@/i18n/i18next";
 import { agentHistoryQueryKey, allAgentHistoryQueryRootKey } from "./agent-history-query-key";
 
 export const ARCHIVE_AGENT_PENDING_QUERY_KEY = ["archive-agent-pending"] as const;
@@ -243,6 +245,22 @@ interface ArchiveAgentMutationContext {
 
 function getStoredAgentSnapshot(input: ArchiveAgentInput) {
   return useSessionStore.getState().sessions[input.serverId]?.agents.get(input.agentId);
+}
+
+export async function confirmRunningAgentArchive(
+  input: ArchiveAgentInput,
+  confirm: typeof confirmDialog = confirmDialog,
+): Promise<boolean> {
+  if (getStoredAgentSnapshot(input)?.status !== "running") {
+    return true;
+  }
+  return confirm({
+    title: i18n.t("workspace.tabs.confirmations.archiveRunningAgentTitle"),
+    message: i18n.t("workspace.tabs.confirmations.archiveRunningAgentMessage"),
+    confirmLabel: i18n.t("workspace.tabs.confirmations.archive"),
+    cancelLabel: i18n.t("workspace.tabs.confirmations.cancel"),
+    destructive: true,
+  });
 }
 
 function restoreAgentSnapshot(

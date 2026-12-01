@@ -1447,6 +1447,9 @@ export const fr: TranslationResources = {
         hiding: "Dissimulation...",
       },
       confirmations: {
+        archiveRunningTitle: "Archiver l’espace de travail avec des agents en cours d’exécution ?",
+        archiveRunningMessage:
+          "L’espace de travail « {{workspaceName}} » contient des agents en cours d’exécution. L’archivage les arrêtera.",
         hideTitle: "Masquer l'espace de travail?",
         hideMessage:
           "Masquer «{{workspaceName}}» dans la barre latérale?\n\nLes fichiers sur le disque ne seront pas modifiés.",

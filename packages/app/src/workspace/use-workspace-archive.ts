@@ -8,7 +8,10 @@ import {
   type WorktreeArchiveWarningLabels,
 } from "@/git/worktree-archive-warning";
 import type { WorkspaceDescriptor } from "@/stores/session-store";
-import { archiveWorkspaceOptimistically } from "@/workspace/workspace-archive";
+import {
+  archiveWorkspaceOptimistically,
+  confirmRunningWorkspaceArchive,
+} from "@/workspace/workspace-archive";
 
 export interface ArchiveWorkspaceInput {
   serverId: string;
@@ -70,6 +73,9 @@ export function useWorkspaceArchive(input: ArchiveWorkspaceInput): WorkspaceArch
 
   const archive = useCallback(() => {
     void (async () => {
+      if (!(await confirmRunningWorkspaceArchive({ serverId, workspaceId, name }))) {
+        return;
+      }
       if (workspaceKind === "worktree") {
         const confirmed = await confirmRiskyWorktreeArchive(
           {
@@ -92,6 +98,8 @@ export function useWorkspaceArchive(input: ArchiveWorkspaceInput): WorkspaceArch
     diffStat,
     isDirty,
     name,
+    serverId,
+    workspaceId,
     warningLabels,
     workspaceKind,
   ]);

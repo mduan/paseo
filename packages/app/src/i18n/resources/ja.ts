@@ -1424,6 +1424,9 @@ export const ja: TranslationResources = {
         hiding: "非表示にしています...",
       },
       confirmations: {
+        archiveRunningTitle: "実行中のエージェントがいるワークスペースをアーカイブしますか？",
+        archiveRunningMessage:
+          "ワークスペース「{{workspaceName}}」には実行中のエージェントがいます。アーカイブすると停止します。",
         hideTitle: "ワークスペースを非表示にしますか？",
         hideMessage:
           '"{{workspaceName}}"をサイドバーから非表示にしますか？\n\nディスク上のファイルは変更されません。',

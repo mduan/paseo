@@ -1429,6 +1429,9 @@ export const ru: TranslationResources = {
         hiding: "Скрытие...",
       },
       confirmations: {
+        archiveRunningTitle: "Архивировать рабочее пространство с работающими агентами?",
+        archiveRunningMessage:
+          "В рабочем пространстве «{{workspaceName}}» есть работающие агенты. Архивация остановит их.",
         hideTitle: "Скрыть рабочее пространство?",
         hideMessage:
           "Скрыть «{{workspaceName}}» на боковой панели?\n\nФайлы на диске не будут изменены.",

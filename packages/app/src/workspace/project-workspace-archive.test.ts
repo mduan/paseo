@@ -7,6 +7,46 @@ import {
 import type { WorkspaceDescriptor } from "@/stores/session-store";
 
 describe("selectProjectWorkspacesToArchive", () => {
+  it("skips running workspaces when confirmation is canceled, before checking worktree risks", async () => {
+    const confirmedNames: string[] = [];
+    const riskChecks: string[] = [];
+    const targets = await selectProjectWorkspacesToArchive(
+      [
+        {
+          serverId: "server-1",
+          workspaceId: "running-worktree",
+          workspaceKind: "worktree",
+          name: "Running",
+          archiveHasUncommittedChanges: true,
+          archiveUnpushedCommitCount: 0,
+          diffStat: null,
+        },
+        {
+          serverId: "server-1",
+          workspaceId: "idle-checkout",
+          workspaceKind: "local_checkout",
+          name: "Idle",
+          archiveHasUncommittedChanges: null,
+          archiveUnpushedCommitCount: null,
+          diffStat: null,
+        },
+      ],
+      {
+        confirmRunningArchive: async ({ name }) => {
+          confirmedNames.push(name);
+          return name !== "Running";
+        },
+        confirmWorktreeArchive: async ({ workspaceName }) => {
+          riskChecks.push(workspaceName);
+          return true;
+        },
+      },
+    );
+    expect(confirmedNames).toEqual(["Running", "Idle"]);
+    expect(riskChecks).toEqual([]);
+    expect(targets).toEqual([{ serverId: "server-1", workspaceId: "idle-checkout" }]);
+  });
+
   it("skips archiving a dirty and unpushed worktree when the risky archive confirmation is canceled", async () => {
     const confirmWorktreeArchive = vi.fn(async () => false);
 
@@ -31,7 +71,7 @@ describe("selectProjectWorkspacesToArchive", () => {
           diffStat: null,
         },
       ],
-      confirmWorktreeArchive,
+      { confirmWorktreeArchive },
     );
 
     expect(confirmWorktreeArchive).toHaveBeenCalledOnce();
@@ -73,7 +113,7 @@ describe("selectProjectWorkspacesToArchive", () => {
           diffStat: null,
         },
       ],
-      confirmWorktreeArchive,
+      { confirmWorktreeArchive },
     );
 
     expect(confirmWorktreeArchive).toHaveBeenCalledOnce();

@@ -1418,6 +1418,9 @@ export const en = {
         hiding: "Hiding...",
       },
       confirmations: {
+        archiveRunningTitle: "Archive workspace with running agents?",
+        archiveRunningMessage:
+          'Workspace "{{workspaceName}}" has running agents. Archiving it will stop them.',
         hideTitle: "Hide workspace?",
         hideMessage:
           'Hide "{{workspaceName}}" from the sidebar?\n\nFiles on disk will not be changed.',
