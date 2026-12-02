@@ -9,6 +9,7 @@ import { AuthMode, configPath, readConfig } from "./config.js";
 import { discover, fetchUsage } from "./usage.js";
 
 const baseUrl = "https://gateway.example";
+const serviceAccount = "usage-reader@example-project.iam.gserviceaccount.com";
 const user = {
   user_id: "user-1",
   user_info: { spend: 16.17, max_budget: null, user_email: "user@example.com" },
@@ -141,10 +142,9 @@ describe("LiteLLM usage source", () => {
   });
 
   it("authenticates through configured IAP without replacing the LiteLLM key", async () => {
-    await writeConfig({ iap: {} });
+    await writeConfig({ iap: { serviceAccount } });
     const getGoogleToken = vi.fn(async () => "google-access-token");
     const usageApi = api();
-    const serviceAccount = "litellm-access@mixpanel-tools.iam.gserviceaccount.com";
     const signingUrl = `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${serviceAccount}:signJwt`;
     const fetchApi = vi.fn<typeof fetch>(async (url, options) => {
       if (String(url) === signingUrl) return Response.json({ signedJwt: "signed-iap-token" });
@@ -204,7 +204,7 @@ describe("LiteLLM usage source", () => {
       message: "LiteLLM IAP signing returned invalid JSON",
     },
   ])("surfaces IAP signing failures safely: $message", async ({ response, message }) => {
-    await writeConfig({ iap: {} });
+    await writeConfig({ iap: { serviceAccount } });
     const fetchApi = vi.fn<typeof fetch>(async () => response.clone());
     const getGoogleToken = async () => "google-access-token";
     await expect(fetchUsage({ path }, { fetchApi, getGoogleToken })).rejects.toThrow(message);
@@ -327,9 +327,9 @@ describe("LiteLLM usage source", () => {
   });
 
   it("reads custom IAP service accounts and rejects malformed IAP configuration", async () => {
-    const serviceAccount = "custom-access@example-project.iam.gserviceaccount.com";
-    await writeConfig({ iap: { serviceAccount } });
-    expect(await readConfig(path)).toMatchObject({ iap: { serviceAccount } });
+    const customServiceAccount = "custom-access@example-project.iam.gserviceaccount.com";
+    await writeConfig({ iap: { serviceAccount: customServiceAccount } });
+    expect(await readConfig(path)).toMatchObject({ iap: { serviceAccount: customServiceAccount } });
     await writeConfig({ iap: { serviceAccount: "credential must not leak" } });
     await expect(readConfig(path)).rejects.toThrow(
       "Invalid LiteLLM configuration: check baseUrl, authMode, and iap",

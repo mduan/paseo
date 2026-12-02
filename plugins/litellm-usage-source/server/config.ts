@@ -29,8 +29,7 @@ const baseSchema = z.object({
         .trim()
         .regex(
           /^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com$/,
-        )
-        .default("litellm-access@mixpanel-tools.iam.gserviceaccount.com"),
+        ),
     })
     .optional(),
 });
