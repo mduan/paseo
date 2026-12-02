@@ -123,10 +123,20 @@ paseo workspace ls
 paseo run --workspace <workspace-id> "implement authentication"
 paseo workspace rename <workspace-id> "Auth rework"
 paseo workspace rename <workspace-id> --reset   # back to the branch or directory name
+paseo workspace update <workspace-id> --base origin/feature/parent
 paseo workspace archive <workspace-id>
 ```
 
 Add `--forge <name>` to PR checkout when Paseo cannot infer the forge from the source checkout. See [Git worktrees](/docs/worktrees) for setup hooks and services.
+
+PR checkout sets the comparison base to the PR's target branch. After checking out a PR
+inside an existing chat, or retargeting a PR, use `workspace update --base` to match its
+current target. This changes the comparison base without rebasing or changing the PR target.
+The branch must already exist on the selected host. If it is missing, fetch it there first.
+Bare branch names prefer a local branch, then `origin`. Use `origin/<branch>`,
+`refs/heads/<branch>`, or `refs/remotes/<remote>/<branch>` to choose an exact branch.
+The result includes the applied `baseRef`. Workspaces sharing the checked-out branch share
+its chosen base. This command requires a host that supports changing the comparison base.
 
 ## Terminals
 

@@ -68,9 +68,10 @@ export function createWorkspaceCommand(): Command {
   addJsonAndDaemonHostOptions(
     workspace
       .command("update")
-      .description("Update workspace Linear issue associations")
+      .description("Update workspace comparison base or Linear issue associations")
       .argument("<workspace-id>", "Workspace id")
       .allowExcessArguments(false)
+      .option("--base <ref>", "Comparison base branch (does not rebase or retarget a PR)")
       .option("--add-linear-issue <full-url>", "Add a Linear issue (repeatable)", collectUrls, [])
       .option(
         "--remove-linear-issue <full-url>",

@@ -1,7 +1,10 @@
 #!/usr/bin/env npx tsx
 
 import assert from "node:assert";
-import { basename } from "node:path";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { connectToDaemon } from "../src/utils/client.ts";
 import { createE2ETestContext } from "./helpers/test-daemon.ts";
 
 console.log("=== Workspace Rename Command ===\n");
@@ -80,6 +83,105 @@ try {
   ]);
   assert.strictEqual(unlinked.exitCode, 0, unlinked.stderr);
   assert.deepStrictEqual(JSON.parse(unlinked.stdout), { workspaceId, linearIssues: [] });
+
+  const repoDir = join(ctx.workDir, "repo");
+  mkdirSync(repoDir);
+  function git(...args: string[]): string {
+    return execFileSync("git", args, { cwd: repoDir, encoding: "utf8", stdio: "pipe" }).trim();
+  }
+  git("init", "--initial-branch=main");
+  git("config", "user.name", "Paseo Test");
+  git("config", "user.email", "test@example.com");
+  git("-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "initial");
+  git("branch", "parent");
+  git("update-ref", "refs/remotes/origin/parent", "HEAD");
+  git("update-ref", "refs/remotes/upstream/parent", "HEAD");
+  git("checkout", "-b", "feature");
+  git("-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "feature");
+  const head = git("rev-parse", "HEAD");
+  writeFileSync(join(repoDir, "work.txt"), "uncommitted work\n");
+  const gitWorkspace = await ctx.paseo([
+    "workspace",
+    "create",
+    "--isolation",
+    "local",
+    "--path",
+    repoDir,
+    "--json",
+  ]);
+  assert.strictEqual(gitWorkspace.exitCode, 0, gitWorkspace.stderr);
+  const gitWorkspaceId = JSON.parse(gitWorkspace.stdout).workspaceId as string;
+  const client = await connectToDaemon({
+    target: { kind: "endpoint", host: `127.0.0.1:${ctx.port}` },
+  });
+  try {
+    for (const [base, baseRef, label] of [
+      ["parent", "refs/heads/parent", "parent"],
+      ["refs/heads/main", "refs/heads/main", "main"],
+      ["refs/remotes/upstream/parent", "refs/remotes/upstream/parent", "upstream/parent"],
+      ["origin/parent", "refs/remotes/origin/parent", "origin/parent"],
+    ] as const) {
+      const updated = await ctx.paseo([
+        "workspace",
+        "update",
+        gitWorkspaceId,
+        "--base",
+        base,
+        "--json",
+      ]);
+      assert.strictEqual(updated.exitCode, 0, updated.stderr);
+      assert.deepStrictEqual(JSON.parse(updated.stdout), { workspaceId: gitWorkspaceId, baseRef });
+      assert.strictEqual((await client.getCheckoutStatus(repoDir)).baseRefLabel, label);
+    }
+    for (const args of [
+      [gitWorkspaceId, "--base", "missing"],
+      [gitWorkspaceId, "--base", "refs/heads/missing"],
+      [gitWorkspaceId, "--base", "origin/missing"],
+      [gitWorkspaceId, "--base", "HEAD"],
+      [gitWorkspaceId, "--base", " "],
+      [gitWorkspaceId],
+      ["missing-workspace", "--base", "main"],
+      [workspaceId, "--base", "main"],
+      [gitWorkspaceId, "--base", "main", "--add-linear-issue", "ENG-1"],
+    ]) {
+      const invalid = await ctx.paseo(["workspace", "update", ...args, "--json"]);
+      assert.notStrictEqual(invalid.exitCode, 0, JSON.stringify(args));
+    }
+    assert.strictEqual((await client.getCheckoutStatus(repoDir)).baseRefLabel, "origin/parent");
+    assert.strictEqual(git("rev-parse", "HEAD"), head);
+    assert.strictEqual(git("branch", "--show-current"), "feature");
+    assert.strictEqual(readFileSync(join(repoDir, "work.txt"), "utf8"), "uncommitted work\n");
+
+    const combined = await ctx.paseo([
+      "workspace",
+      "update",
+      gitWorkspaceId,
+      "--base",
+      "main",
+      "--add-linear-issue",
+      issueUrl,
+      "--json",
+    ]);
+    assert.strictEqual(combined.exitCode, 0, combined.stderr);
+    assert.deepStrictEqual(JSON.parse(combined.stdout), {
+      workspaceId: gitWorkspaceId,
+      baseRef: "refs/heads/main",
+      linearIssues: [{ identifier: "ENG-123", url: issueUrl }],
+    });
+    const archived = await ctx.paseo(["workspace", "archive", gitWorkspaceId, "--json"]);
+    assert.strictEqual(archived.exitCode, 0, archived.stderr);
+    const inactive = await ctx.paseo([
+      "workspace",
+      "update",
+      gitWorkspaceId,
+      "--base",
+      "parent",
+      "--json",
+    ]);
+    assert.notStrictEqual(inactive.exitCode, 0);
+  } finally {
+    await client.close();
+  }
 
   const renamed = await ctx.paseo(["workspace", "rename", workspaceId, "Auth rework", "--json"]);
   assert.strictEqual(renamed.exitCode, 0, renamed.stderr);
