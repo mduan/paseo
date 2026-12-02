@@ -1,4 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { existsSync } from "node:fs";
+import os from "node:os";
+import { join } from "node:path";
 import type { Logger } from "pino";
 
 import type { ProviderRuntimeSettings } from "../../provider-launch-config.js";
@@ -56,6 +59,18 @@ export class PiCliRuntime implements PiRuntime {
       runtimeSettings: this.options.runtimeSettings,
       session: input,
     });
+    const skillsDisabled = launch.argv.includes("--no-skills") || launch.argv.includes("-ns");
+    if (!skillsDisabled) {
+      const skillPaths = new Set([
+        join(input.cwd, ".agents", "skills"),
+        join(os.homedir(), ".agents", "skills"),
+      ]);
+      for (const skillPath of skillPaths) {
+        if (existsSync(skillPath)) {
+          launch.argv.push("--skill", skillPath);
+        }
+      }
+    }
     const [command, ...args] = launch.argv;
     const processLaunch: JsonlRpcLaunch = {
       command,

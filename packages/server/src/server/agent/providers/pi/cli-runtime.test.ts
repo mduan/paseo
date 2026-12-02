@@ -1,8 +1,11 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { EventEmitter } from "node:events";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import pino from "pino";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { PiCliRuntime } from "./cli-runtime.js";
 import type { PiRuntimeLaunch } from "./runtime.js";
@@ -129,6 +132,49 @@ function writePiResponse(
 }
 
 describe("PiCliRuntime", () => {
+  beforeEach(() => {
+    vi.spyOn(os, "homedir").mockReturnValue("/paseo-pi-test-home");
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test("loads shared project and global skills when discovering commands", async () => {
+    const root = mkdtempSync(join(os.tmpdir(), "paseo-pi-skills-"));
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+    const cwd = join(root, "project");
+    const home = join(root, "home");
+    const projectSkills = join(cwd, ".agents", "skills");
+    const globalSkills = join(home, ".agents", "skills");
+    mkdirSync(projectSkills, { recursive: true });
+    mkdirSync(globalSkills, { recursive: true });
+    vi.mocked(os.homedir).mockReturnValue(home);
+    const child = createPiChild();
+    const launches: PiRuntimeLaunch[] = [];
+    const session = await createRuntime(child, launches).startSession({ cwd });
+    onTestFinished(() => session.close());
+
+    expect(launches[0]?.argv).toEqual([
+      "pi",
+      "--mode",
+      "rpc",
+      "--skill",
+      projectSkills,
+      "--skill",
+      globalSkills,
+    ]);
+
+    for (const flag of ["--no-skills", "-ns"]) {
+      const disabledSession = await createRuntime(createPiChild(), launches).startSession({
+        cwd,
+        extraArgs: [flag],
+      });
+      onTestFinished(() => disabledSession.close());
+      expect(launches.at(-1)?.argv).toEqual(["pi", "--mode", "rpc", flag]);
+    }
+  });
+
   test("starts pi in rpc mode and resolves command responses", async () => {
     const child = createPiChild();
     replyToCommands(child, (command) =>
