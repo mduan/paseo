@@ -11,6 +11,7 @@ import {
   openMobileAgentSidebar,
 } from "../support/helpers/sidebar";
 import { waitForWorkspaceTabsVisible } from "../support/helpers/workspace-tabs";
+import { TerminalE2EHarness } from "../support/helpers/terminal-dsl";
 
 async function replayPointerOut(target: Locator): Promise<void> {
   // Electron can emit pointerout with no related target while hovering portaled content.
@@ -445,5 +446,97 @@ test("hover and the sidebar button slide open and closed", async ({ page }) => {
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
   } finally {
     await workspace.cleanup();
+  }
+});
+
+test("app shell resists horizontal scroll from overflowing focus targets, including with a mounted terminal", async ({
+  page,
+}) => {
+  const harness = await TerminalE2EHarness.create({ tempPrefix: "sidebar-scroll-lock-" });
+  try {
+    const terminal = await harness.createTerminal({ name: "Scroll lock check" });
+    await harness.openTerminal(page, { terminalId: terminal.id });
+    await waitForWorkspaceTabsVisible(page);
+    await expect(page.getByTestId("terminal-surface").filter({ visible: true })).toBeVisible();
+
+    const sidebar = page.getByTestId("left-sidebar");
+    await expect.poll(async () => (await sidebar.boundingBox())?.x).toBe(0);
+
+    const result = await page.evaluate(() => {
+      const root = document.getElementById("root");
+      if (!root?.firstElementChild) throw new Error("#root is missing");
+      const viewportWidth = window.innerWidth;
+
+      const probeScroll = (parent: Element) => {
+        const button = document.createElement("button");
+        button.textContent = "overflow-probe";
+        button.style.cssText = `position:absolute;top:16px;left:${viewportWidth + 16}px;width:40px;height:24px;`;
+        parent.appendChild(button);
+        try {
+          button.focus();
+          button.scrollIntoView({ inline: "end" });
+          const sidebarRect = document
+            .querySelector('[data-testid="left-sidebar"]')
+            ?.getBoundingClientRect();
+          return {
+            windowScrollX: window.scrollX,
+            htmlScrollLeft: document.documentElement.scrollLeft,
+            bodyScrollLeft: document.body.scrollLeft,
+            rootScrollLeft: root.scrollLeft,
+            sidebarX: sidebarRect?.x ?? null,
+          };
+        } finally {
+          button.remove();
+        }
+      };
+
+      return {
+        insideRoot: probeScroll(root.firstElementChild),
+        insideBody: probeScroll(document.body),
+      };
+    });
+
+    expect(result.insideRoot).toEqual({
+      windowScrollX: 0,
+      htmlScrollLeft: 0,
+      bodyScrollLeft: 0,
+      rootScrollLeft: 0,
+      sidebarX: 0,
+    });
+    expect(result.insideBody).toEqual({
+      windowScrollX: 0,
+      htmlScrollLeft: 0,
+      bodyScrollLeft: 0,
+      rootScrollLeft: 0,
+      sidebarX: 0,
+    });
+
+    const escapedHtml = await page.evaluate(async () => {
+      const button = document.createElement("button");
+      button.textContent = "overflow-probe-html";
+      button.style.cssText = `position:absolute;top:16px;left:${window.innerWidth + 16}px;width:40px;height:24px;`;
+      document.documentElement.appendChild(button);
+      try {
+        button.focus();
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const sidebarRect = document
+          .querySelector('[data-testid="left-sidebar"]')
+          ?.getBoundingClientRect();
+        return {
+          windowScrollX: window.scrollX,
+          htmlScrollLeft: document.documentElement.scrollLeft,
+          sidebarX: sidebarRect?.x ?? null,
+        };
+      } finally {
+        button.remove();
+      }
+    });
+    expect(escapedHtml).toEqual({
+      windowScrollX: 0,
+      htmlScrollLeft: 0,
+      sidebarX: 0,
+    });
+  } finally {
+    await harness.cleanup();
   }
 });

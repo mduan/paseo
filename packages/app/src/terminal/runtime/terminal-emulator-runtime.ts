@@ -1195,13 +1195,15 @@ export class TerminalEmulatorRuntime {
     const previousRootWidth = rootContainer?.style.width ?? "";
     const previousRootHeight = rootContainer?.style.height ?? "";
 
-    documentElement.style.overflow = "hidden";
+    const lockedOverflow = globalThis.CSS?.supports?.("overflow", "clip") ? "clip" : "hidden";
+
+    documentElement.style.overflow = lockedOverflow;
     documentElement.style.width = "100%";
     documentElement.style.height = "100%";
     documentElement.style.setProperty("text-size-adjust", "100%");
     documentElement.style.setProperty("-webkit-text-size-adjust", "100%");
 
-    body.style.overflow = "hidden";
+    body.style.overflow = lockedOverflow;
     body.style.width = "100%";
     body.style.height = "100%";
     body.style.margin = "0";
@@ -1210,7 +1212,7 @@ export class TerminalEmulatorRuntime {
     body.style.setProperty("-webkit-text-size-adjust", "100%");
 
     if (rootContainer) {
-      rootContainer.style.overflow = "hidden";
+      rootContainer.style.overflow = lockedOverflow;
       rootContainer.style.width = "100%";
       rootContainer.style.height = "100%";
     }
