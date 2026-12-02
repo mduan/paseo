@@ -22,6 +22,17 @@ const baseSchema = z.object({
     );
   }),
   teamId: z.string().min(1).optional(),
+  iap: z
+    .strictObject({
+      serviceAccount: z
+        .string()
+        .trim()
+        .regex(
+          /^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com$/,
+        )
+        .default("litellm-access@mixpanel-tools.iam.gserviceaccount.com"),
+    })
+    .optional(),
 });
 const configSchema = z.discriminatedUnion("authMode", [
   baseSchema.extend({ authMode: z.literal(AuthMode.VirtualKey), apiKey: z.string().min(1) }),
@@ -56,15 +67,18 @@ export async function readConfig(path: string): Promise<Config | undefined> {
   try {
     return configSchema.parse(JSON.parse(raw));
   } catch {
-    throw new Error("Invalid LiteLLM configuration: check baseUrl and authMode");
+    throw new Error("Invalid LiteLLM configuration: check baseUrl, authMode, and iap");
   }
 }
 
 const execFileAsync = promisify(execFile);
 
-export async function googleToken(): Promise<string> {
+export async function googleToken({
+  accessToken = false,
+}: { accessToken?: boolean } = {}): Promise<string> {
   try {
-    const { stdout } = await execFileAsync("gcloud", ["auth", "print-identity-token"], {
+    const command = accessToken ? "print-access-token" : "print-identity-token";
+    const { stdout } = await execFileAsync("gcloud", ["auth", command], {
       timeout: 15_000,
       maxBuffer: 64 * 1024,
     });
@@ -73,5 +87,5 @@ export async function googleToken(): Promise<string> {
   } catch {
     // Child-process errors can contain credentials in stdout or stderr.
   }
-  throw new Error("Cannot obtain LiteLLM Google identity token; run gcloud auth login on the host");
+  throw new Error("Cannot obtain LiteLLM Google token; run gcloud auth login on the host");
 }

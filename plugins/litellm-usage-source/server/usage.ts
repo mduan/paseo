@@ -32,11 +32,12 @@ const membershipSchema = z.object({
 });
 const teamResponseSchema = z.object({ team_memberships: z.array(membershipSchema) });
 const keyResponseSchema = z.object({ info: spendingSchema });
+const signedJwtSchema = z.object({ signedJwt: z.string().min(1) });
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- AGENTS.md requires type aliases.
 type Dependencies = {
   fetchApi?: typeof fetch;
-  getGoogleToken?: () => Promise<string>;
+  getGoogleToken?: typeof googleToken;
 };
 type Spending = z.infer<typeof spendingSchema>;
 
@@ -46,12 +47,52 @@ class LoginRejected extends Error {
   }
 }
 
-function client(config: Config, { fetchApi = fetch, getGoogleToken = googleToken }: Dependencies) {
-  const token =
-    config.authMode === AuthMode.Google ? getGoogleToken() : Promise.resolve(config.apiKey);
+async function client(
+  config: Config,
+  { fetchApi = fetch, getGoogleToken = googleToken }: Dependencies,
+) {
+  const token = config.authMode === AuthMode.Google ? await getGoogleToken() : config.apiKey;
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/json",
+  };
+  if (config.iap) {
+    const accessToken = await getGoogleToken({ accessToken: true });
+    const serviceAccount = config.iap.serviceAccount;
+    const now = Math.floor(Date.now() / 1000);
+    const claims = {
+      iss: serviceAccount,
+      sub: serviceAccount,
+      email: serviceAccount,
+      aud: `${new URL(config.baseUrl).origin}/*`,
+      iat: now,
+      exp: now + 3600,
+    };
+    const response = await fetchApi(
+      `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${serviceAccount}:signJwt`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ payload: JSON.stringify(claims) }),
+        redirect: "error",
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    if (!response.ok)
+      throw new Error(
+        `Cannot sign LiteLLM IAP token (HTTP ${response.status}); check gcloud login and service account signing permissions`,
+      );
+    const body = await response.json().catch(() => {
+      throw new Error("LiteLLM IAP signing returned invalid JSON");
+    });
+    const signed = signedJwtSchema.safeParse(body);
+    if (!signed.success) throw new Error("LiteLLM IAP signing returned no signed JWT");
+    // IAP consumes this header; LiteLLM still needs the user's own credential.
+    headers["Proxy-Authorization"] = `Bearer ${signed.data.signedJwt}`;
+  }
   return async function get(path: string): Promise<unknown> {
     const response = await fetchApi(`${config.baseUrl.replace(/\/$/, "")}${path}`, {
-      headers: { Authorization: `Bearer ${await token}`, Accept: "application/json" },
+      headers,
       redirect: "error",
       signal: AbortSignal.timeout(15_000),
     });
@@ -90,9 +131,9 @@ export async function discover({
 }: Dependencies & { path?: string } = {}): Promise<UsageAccount[]> {
   const config = await readConfig(path);
   if (!config) return [];
-  const get = client(config, dependencies);
   let user: z.infer<typeof userSchema>;
   try {
+    const get = await client(config, dependencies);
     user = userSchema.parse(await get("/user/info"));
   } catch {
     // Keep a card for configured logins even while access or discovery is failing.
@@ -120,8 +161,8 @@ export async function fetchUsage(
 ): Promise<UsageReport> {
   const config = await readConfig(input.path);
   if (!config) throw new Error("LiteLLM configuration no longer exists");
-  const get = client(config, dependencies);
   try {
+    const get = await client(config, dependencies);
     const user = userSchema.parse(await get("/user/info"));
     const balances: UsageBalance[] = [];
     const teamId = input.teamId;
