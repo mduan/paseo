@@ -493,8 +493,7 @@ function getMarkdownLinkHref(node: ASTNode): string {
   return typeof href === "string" ? href : "";
 }
 
-// Columns keep a minimum width (`th`/`td` in markdown-styles), so tables with
-// many columns overflow the message and scroll horizontally instead of squeezing.
+// Overflows only because `th`/`td` set minWidth in markdown-styles — without it columns shrink to fit.
 export function MarkdownTableView({
   tableStyle,
   dataSet,
