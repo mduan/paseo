@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { markdownNodeContainsType } from "./markdown-ast";
+import { getMarkdownTableColumnCount, markdownNodeContainsType } from "./markdown-ast";
 
 describe("markdownNodeContainsType", () => {
   it("matches the node itself", () => {
@@ -31,5 +31,26 @@ describe("markdownNodeContainsType", () => {
     };
 
     expect(markdownNodeContainsType(paragraph, "image")).toBe(false);
+  });
+});
+
+describe("getMarkdownTableColumnCount", () => {
+  it("counts the header row cells", () => {
+    const cell = (type: string) => ({ type, children: [] });
+    const table = {
+      type: "table",
+      children: [
+        {
+          type: "thead",
+          children: [{ type: "tr", children: [cell("th"), cell("th"), cell("th")] }],
+        },
+        {
+          type: "tbody",
+          children: [{ type: "tr", children: [cell("td"), cell("td"), cell("td")] }],
+        },
+      ],
+    };
+
+    expect(getMarkdownTableColumnCount(table)).toBe(3);
   });
 });

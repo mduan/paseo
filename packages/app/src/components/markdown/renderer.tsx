@@ -9,7 +9,6 @@ import React, {
 import {
   Image,
   Pressable,
-  ScrollView,
   Text,
   View,
   type TextProps,
@@ -28,7 +27,7 @@ import { MarkdownFenceBlock } from "@/components/markdown/fence";
 import { MarkdownParagraphView, MarkdownTextSpan } from "@/components/markdown-text";
 import { MarkdownTableCellText } from "@/components/markdown-text-selection";
 import { getMarkdownListMarker, getMarkdownListSpacing } from "@/utils/markdown-list";
-import { markdownNodeContainsType } from "@/utils/markdown-ast";
+import { getMarkdownTableColumnCount, markdownNodeContainsType } from "@/utils/markdown-ast";
 import { createMarkdownParser } from "@/utils/markdown-parser";
 import { createCompactMarkdownStyles, createMarkdownStyles } from "@/styles/markdown-styles";
 import type { Theme } from "@/styles/theme";
@@ -43,6 +42,7 @@ import { resolveInlineImageSize, type InlineImageDimensions } from "./inline-ima
 import { groupMarkdownParts, type MarkdownPartGroup } from "./part-groups";
 import { colorMarkdownLinkChildren } from "./link-children";
 import { MarkdownLinkText } from "./link-text";
+import { MarkdownTableView } from "./table-view";
 
 export type MarkdownStyles = Record<string, TextStyle & ViewStyle & { [key: string]: unknown }>;
 
@@ -493,39 +493,14 @@ function getMarkdownLinkHref(node: ASTNode): string {
   return typeof href === "string" ? href : "";
 }
 
-// Overflows only because `th`/`td` set minWidth in markdown-styles — without it columns shrink to fit.
-export function MarkdownTableView({
-  tableStyle,
-  dataSet,
-  children,
-}: {
-  tableStyle: ViewStyle;
-  dataSet?: Record<string, string>;
-  children: ReactNode;
-}) {
-  return (
-    <ScrollView
-      horizontal
-      nestedScrollEnabled
-      showsHorizontalScrollIndicator
-      contentContainerStyle={tableScrollStyles.content}
-    >
-      <View style={[tableStyle, tableScrollStyles.table]} dataSet={dataSet}>
-        {children}
-      </View>
-    </ScrollView>
-  );
-}
-
-const tableScrollStyles = StyleSheet.create({
-  content: { flexGrow: 1 },
-  table: { flexGrow: 1 },
-});
-
 export function createSharedMarkdownRules(): RenderRules {
   return {
     table: (node: ASTNode, children: ReactNode[], _parent: ASTNode[], styles: MarkdownStyles) => (
-      <MarkdownTableView key={node.key} tableStyle={styles._VIEW_SAFE_table}>
+      <MarkdownTableView
+        key={node.key}
+        columnCount={getMarkdownTableColumnCount(node)}
+        tableStyle={styles._VIEW_SAFE_table}
+      >
         {children}
       </MarkdownTableView>
     ),

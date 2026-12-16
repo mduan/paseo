@@ -57,18 +57,15 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from "react-native-svg";
 import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
-import {
-  MarkdownRenderer,
-  MarkdownTableView,
-  type MarkdownStyles,
-} from "@/components/markdown/renderer";
+import { MarkdownRenderer, type MarkdownStyles } from "@/components/markdown/renderer";
+import { MarkdownTableView } from "@/components/markdown/table-view";
 import type { TaskActivity, TodoEntry, UserMessageImageAttachment } from "@/types/stream";
 import type { AgentAttachment } from "@getpaseo/protocol/messages";
 import type { ToolCallDetail } from "@getpaseo/protocol/agent-types";
 import { buildToolCallPresentation, isThinkingToolName } from "@/tool-calls/presentation";
 import { resolveToolCallIcon } from "@/utils/tool-call-icon";
 import { getMarkdownListMarker, getMarkdownListSpacing } from "@/utils/markdown-list";
-import { markdownNodeContainsType } from "@/utils/markdown-ast";
+import { getMarkdownTableColumnCount, markdownNodeContainsType } from "@/utils/markdown-ast";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { HighlightedCodeBlock } from "@/components/highlighted-code-block";
 import { MarkdownFenceBlock } from "@/components/markdown/fence";
@@ -1708,6 +1705,7 @@ export const AssistantMessage = memo(function AssistantMessage({
       table: (node: ASTNode, children: ReactNode[], _parent: ASTNode[], styles: MarkdownStyles) => (
         <MarkdownTableView
           key={node.key}
+          columnCount={getMarkdownTableColumnCount(node)}
           tableStyle={styles._VIEW_SAFE_table}
           dataSet={markdownCopyDataSet.table}
         >
