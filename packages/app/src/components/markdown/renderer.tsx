@@ -9,6 +9,7 @@ import React, {
 import {
   Image,
   Pressable,
+  ScrollView,
   Text,
   View,
   type TextProps,
@@ -492,8 +493,43 @@ function getMarkdownLinkHref(node: ASTNode): string {
   return typeof href === "string" ? href : "";
 }
 
+// Columns keep a minimum width (`th`/`td` in markdown-styles), so tables with
+// many columns overflow the message and scroll horizontally instead of squeezing.
+export function MarkdownTableView({
+  tableStyle,
+  dataSet,
+  children,
+}: {
+  tableStyle: ViewStyle;
+  dataSet?: Record<string, string>;
+  children: ReactNode;
+}) {
+  return (
+    <ScrollView
+      horizontal
+      nestedScrollEnabled
+      showsHorizontalScrollIndicator
+      contentContainerStyle={tableScrollStyles.content}
+    >
+      <View style={[tableStyle, tableScrollStyles.table]} dataSet={dataSet}>
+        {children}
+      </View>
+    </ScrollView>
+  );
+}
+
+const tableScrollStyles = StyleSheet.create({
+  content: { flexGrow: 1 },
+  table: { flexGrow: 1 },
+});
+
 export function createSharedMarkdownRules(): RenderRules {
   return {
+    table: (node: ASTNode, children: ReactNode[], _parent: ASTNode[], styles: MarkdownStyles) => (
+      <MarkdownTableView key={node.key} tableStyle={styles._VIEW_SAFE_table}>
+        {children}
+      </MarkdownTableView>
+    ),
     text: (
       node: ASTNode,
       _children: ReactNode[],

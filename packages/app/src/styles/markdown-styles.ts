@@ -1,6 +1,7 @@
 import { FONT_SIZE, type Theme } from "./theme";
 import { isWeb } from "@/constants/platform";
 
+const TABLE_CELL_MIN_WIDTH = 120;
 const webSelectableTextStyle = isWeb ? { userSelect: "text" as const } : {};
 
 function contentHeadingSize(contentSize: number, tier: keyof typeof FONT_SIZE): number {
@@ -241,6 +242,7 @@ export function createMarkdownStyles(theme: Theme) {
       color: theme.colors.foreground,
       fontSize: theme.fontSize.content,
       textAlign: "left" as const,
+      minWidth: TABLE_CELL_MIN_WIDTH,
     },
 
     tr: {
@@ -257,6 +259,7 @@ export function createMarkdownStyles(theme: Theme) {
       color: theme.colors.foreground,
       fontSize: theme.fontSize.content,
       flex: 1,
+      minWidth: TABLE_CELL_MIN_WIDTH,
     },
 
     // =========================================================================
