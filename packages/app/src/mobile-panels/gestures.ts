@@ -84,6 +84,7 @@ export function useOpenAgentListGesture(enabled: boolean) {
           if (
             !canBeginMobilePanelGesture(motionState.value, "agent", position.value) ||
             horizontalScroll?.isAnyScrolledRight.value ||
+            horizontalScroll?.activeGestureStartedScrolled.value ||
             (isWeb && touchStartX.value > MOBILE_WEB_EDGE_SWIPE_WIDTH) ||
             panIntent === "fail"
           ) {
@@ -116,6 +117,7 @@ export function useOpenAgentListGesture(enabled: boolean) {
       enabled,
       beginGesture,
       finishGesture,
+      horizontalScroll?.activeGestureStartedScrolled,
       horizontalScroll?.isAnyScrolledRight,
       leftOpenGestureRef,
       motionState,
@@ -239,6 +241,7 @@ export function useOpenFileExplorerGesture({ enabled, onOpen }: OpenFileExplorer
     updateGesture,
     windowWidth,
   } = useMobilePanelsRuntime();
+  const horizontalScroll = useHorizontalScrollOptional();
   const { startedRevision, touchStartX, touchStartY } = useGestureState();
   const commit = useRevisionCommit(onOpen);
 
@@ -276,6 +279,7 @@ export function useOpenFileExplorerGesture({ enabled, onOpen }: OpenFileExplorer
           });
           if (
             !canBeginMobilePanelGesture(motionState.value, "agent", position.value) ||
+            horizontalScroll?.activeGestureCanScrollForward.value ||
             (isWeb && touchStartX.value < windowWidth - MOBILE_WEB_EDGE_SWIPE_WIDTH) ||
             panIntent === "fail"
           ) {
@@ -310,6 +314,7 @@ export function useOpenFileExplorerGesture({ enabled, onOpen }: OpenFileExplorer
       commit,
       enabled,
       finishGesture,
+      horizontalScroll?.activeGestureCanScrollForward,
       leftOpenGestureRef,
       motionState,
       openGesturesBlocked,
@@ -417,6 +422,14 @@ export function useCloseFileExplorerGesture() {
   );
 
   return { gesture, gestureRef: rightCloseGestureRef };
+}
+
+export function usePanelOpenGestureRefs() {
+  const { leftOpenGestureRef, rightOpenGestureRef } = useMobilePanelsRuntime();
+  return {
+    agentListOpenGestureRef: leftOpenGestureRef,
+    fileExplorerOpenGestureRef: rightOpenGestureRef,
+  };
 }
 
 export function useFileExplorerCloseGestureRef() {

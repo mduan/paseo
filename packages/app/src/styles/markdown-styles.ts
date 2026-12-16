@@ -1,7 +1,7 @@
 import { FONT_SIZE, type Theme } from "./theme";
 import { isWeb } from "@/constants/platform";
 
-const TABLE_CELL_MIN_WIDTH = 120;
+export const TABLE_CELL_MIN_WIDTH = 120;
 const webSelectableTextStyle = isWeb ? { userSelect: "text" as const } : {};
 
 function contentHeadingSize(contentSize: number, tier: keyof typeof FONT_SIZE): number {

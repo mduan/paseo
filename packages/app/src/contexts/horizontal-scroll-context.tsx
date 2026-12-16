@@ -8,6 +8,8 @@ interface HorizontalScrollContextValue {
   // away from its leading edge. The value stays true for the whole gesture so
   // returning to zero cannot also close a mobile panel in the same swipe.
   activeGestureStartedScrolled: SharedValue<boolean>;
+  // Whether the horizontal surface under the current touch started before its trailing edge.
+  activeGestureCanScrollForward: SharedValue<boolean>;
   beginHorizontalGesture: (offset: number) => void;
   endHorizontalGesture: () => void;
   // Register a scroll view's offset - returns an unregister function
@@ -20,6 +22,7 @@ const HorizontalScrollContext = createContext<HorizontalScrollContextValue | nul
 export function HorizontalScrollProvider({ children }: { children: ReactNode }) {
   const isAnyScrolledRight = useSharedValue(false);
   const activeGestureStartedScrolled = useSharedValue(false);
+  const activeGestureCanScrollForward = useSharedValue(false);
   const scrollOffsetsRef = useRef<Map<string, number>>(new Map());
 
   const beginHorizontalGesture = useCallback(
@@ -62,6 +65,7 @@ export function HorizontalScrollProvider({ children }: { children: ReactNode }) 
 
   const contextValue = useMemo(
     () => ({
+      activeGestureCanScrollForward,
       activeGestureStartedScrolled,
       beginHorizontalGesture,
       endHorizontalGesture,
@@ -70,6 +74,7 @@ export function HorizontalScrollProvider({ children }: { children: ReactNode }) 
       unregisterScrollOffset,
     }),
     [
+      activeGestureCanScrollForward,
       activeGestureStartedScrolled,
       beginHorizontalGesture,
       endHorizontalGesture,

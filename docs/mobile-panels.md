@@ -80,6 +80,12 @@ definition, no longer eligible to begin.
   `useBlockMobilePanelOpenGestures`. Register only while the conflicting interaction is active and
   unregister when the surface is hidden or unfocused. The blocker never disables gestures that close
   an already-open panel.
+- A horizontal scroller inside a panel uses the gesture-handler `ScrollView`; an RN core
+  `ScrollView` loses horizontal drags to the panel pans. On touch-down, set
+  `HorizontalScrollContext`'s `activeGestureStartedScrolled` and `activeGestureCanScrollForward`
+  from a worklet so the open pans fail on the UI thread before they activate. At an edge, `waitFor`
+  that side's open gesture so the swipe still opens the panel. See
+  `packages/app/src/components/markdown/table-view.native.tsx`.
 - Keep `SidebarModelProvider` outside `MobileGestureWrapper`. The provider shares sidebar derivation
   across consumers, while Gesture Handler requires the wrapper's direct child to be a native `View`
   so its injected `collapsable={false}` reaches Android/Fabric.
