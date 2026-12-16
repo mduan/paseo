@@ -1,6 +1,46 @@
 # Release
 
-All workspaces share one version and release together.
+All workspaces share one version. Fork artifacts can be built separately from the same prepared source.
+
+## Fork version preparation
+
+Both fork release skills use this procedure. A release request authorizes the local version commit, independently of npm publication.
+For combined Mac and Android requests, prepare one shared version and build both artifacts from the final prepared commit.
+Skill edits and previews only describe the version decision. They do not run this procedure or build artifacts.
+
+1. Resolve the requested source commit, or use the current checkout. Obey repository branch rules before changing versions.
+2. Acquire an atomic directory lock at `<git-common-dir>/fork-release.lock` before deciding whether to reuse or increment a version.
+   Resolve the absolute shared directory with `git rev-parse --path-format=absolute --git-common-dir`.
+   Acquire the lock with `mkdir`, without `-p`. Record the owner PID and checkout inside it.
+   If another preparation owns the lock, wait for it and retry. Remove a stale lock only after verifying its owner exited.
+   Release your lock on success or failure. Hold it through the version commit and shared-ref update, excluding builds and publication.
+3. Under the lock, reread the root version and `refs/paseo/fork-release`, which records the last prepared commit across worktrees.
+   If that commit contains the requested source and adds only release preparation, adopt it.
+   Preserve unrelated worktree changes when adopting the commit. If its release inputs differ, keep the requested source.
+4. Find the commit that assigned the current root `package.json` version by inspecting its history and diffs.
+   A later edit to another manifest field is not a version assignment.
+   Compare that commit with the intended source across the inputs for **both** fork platforms.
+   Include runtime source, assets, dependencies, patches, and build configuration for all four outputs.
+   These outputs are the daemon, bundled web UI, desktop app, and Android app.
+   Derive those inputs from the fork build scripts, workspace dependencies, and Expo configuration.
+   Exclude tests, docs, generated build output, and version-only edits. Preserve dependency and configuration changes within manifests and lockfiles.
+5. If release inputs changed after the version assignment, allocate a new version.
+   Also allocate when Mac confirms a published-version collision or requires a version newer than `latest` for publication.
+   Otherwise, reuse the current version, including a version prepared by the other skill.
+   If the assignment is unresolved, ask for the baseline before allocating a version.
+6. Before allocation, check local version commits across refs, published `@mduan/paseo-cli` versions, and known pending uploads.
+   Choose an unused `X.Y.Z-fork.N` newer than those versions. Distinguish registry failures from a confirmed missing version.
+   Use a clean tree for the version change.
+   If `npm run version:fork -- --print` returns the selected version, run `npm run version:fork` to synchronize and commit.
+   Otherwise, run `npm pkg set version=<version>`, `npm run version:sync-internal`, and `npm run release:prepare`.
+   For that manual path, verify the changes before committing them.
+   Avoid `npm version`: its F-Droid lifecycle requires a changelog entry that fork versions do not have.
+7. Record the prepared version and commit with `git update-ref refs/paseo/fork-release <prepared-commit>` before releasing the lock.
+   Report the version decision and the source comparison that supports it.
+   Build from that commit. If further release inputs change, repeat preparation before building.
+
+For example, Android changes after the fork.59 version commit require fork.60.
+A subsequent Mac release from that prepared source reuses fork.60, whether npm publication is needed or skipped.
 
 ## Fork CLI release
 
@@ -9,12 +49,11 @@ This fork publishes one npm package, `@mduan/paseo-cli`, and none of the `@getpa
 Fork versions use the form `X.Y.Z-fork.N`. The app treats a daemon whose version contains `-fork` as a fork daemon. Any other version on a Remote SSH host gets the SSH install path.
 
 ```bash
-# Set the next fork version in every workspace and the lockfile.
-npm pkg set version=0.11.0-fork.2 && npm run version:sync-internal && npm install
+# After fork version preparation:
 # Build the server stack and daemon web UI, then pack dist/fork-cli/mduan-paseo-cli-<version>.tgz.
 npm run release:fork:cli
 # Publish the printed tarball. npm requires the explicit tag for prerelease versions.
-npm publish dist/fork-cli/mduan-paseo-cli-0.11.0-fork.2.tgz --access public --tag latest
+npm publish dist/fork-cli/mduan-paseo-cli-<version>.tgz --access public --tag latest
 ```
 
 `npm run release:fork:cli -- --publish` packs and publishes in one step. `--skip-build` repacks the current build output.

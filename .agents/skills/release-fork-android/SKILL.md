@@ -1,15 +1,21 @@
 ---
 name: release-fork-android
-description: Build and sign a Paseo Fork Android release APK, then return its local file link. Use for "release fork android", "/release-fork-android", or requests for a Paseo fork APK download.
+description: Prepare the shared fork version, build and sign a Paseo Fork Android release APK, then return its local file link. Use for "release fork android", "/release-fork-android", or requests for a Paseo fork APK download.
 ---
 
 # Release fork Android
 
-Read [Android](../../../docs/android.md) for the fork variant, toolchain, and signing key. Use this `mduan/paseo` checkout. A build request includes signing the APK. Skill edits and previews authorize preparation only.
+Read [Android](../../../docs/android.md) for the fork variant, toolchain, and signing key. Use this `mduan/paseo` checkout. A build request includes signing the APK. Skill edits and previews do not authorize releases.
+
+## Prepare the version
+
+Run [Fork version preparation](../../../docs/release.md#fork-version-preparation) before building, including for standalone Android requests.
+For combined Mac and Android requests, use the shared prepared commit after Mac's required `main` integration.
+This workflow does not publish npm packages or GitHub releases, push Git, or install the app.
 
 ## Build
 
-1. Check the remote, branch, working tree, root version, and source commit. Build the requested source; otherwise use the current checkout. Keep the existing fork version. This workflow does not publish npm packages or GitHub releases, push Git, or install the app.
+1. Check the remote, branch, working tree, prepared root version, and source commit.
 2. Resolve Java and the Android SDK from `.tool-versions` and `.mise.toml`. Use the installed toolchain, supplying `JAVA_HOME` and `ANDROID_HOME` to Gradle. Check the signing files described in `docs/android.md`; if missing, ask for the existing key before distributing an APK. Replacing it breaks updates to existing fork installations.
 3. Build workspace dependencies with `npm run build:app-deps` unless they were already built for this source. From `packages/app`, generate the fork project:
 
