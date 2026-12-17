@@ -206,16 +206,16 @@ export interface AgentRunOptions {
     Extract<AgentTimelineItem, { type: "user_message" }>,
     "text" | "imageSources" | "attachments"
   >;
-}
-
-export interface AgentSteerOptions extends AgentRunOptions {
-  /** Deny permissions that block this steer. An accepted steer must honor this contract. */
+  /**
+   * The prompt is a human reply: deny permissions that block it and close questions that stay open
+   * between turns. An accepted steer must honor this contract.
+   */
   clearPendingPermissions?: boolean;
 }
 
 export type SteerResult = { status: "accepted" } | { status: "unavailable" };
 
-export interface SteerActiveTurnOptions extends AgentSteerOptions {
+export interface SteerActiveTurnOptions extends AgentRunOptions {
   expectedTurnId: string;
 }
 

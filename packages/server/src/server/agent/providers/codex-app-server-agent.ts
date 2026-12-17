@@ -182,6 +182,8 @@ const CODEX_TOOL_THREAD_ITEM_TYPES = new Set([
   "subAgentActivity",
 ]);
 const CODEX_CONTEXT_COMPACTION_TYPE = "contextCompaction";
+// Codex async questions stay open between turns; a human message answers them.
+const SUPERSEDED_ASYNC_QUESTION_MESSAGE = "Superseded by your message";
 const CODEX_PLAN_IMPLEMENTATION_PROMPT_PREFIX =
   "The user approved the plan. Implement it now. Do not restate or revise the plan unless blocked.";
 
@@ -4486,6 +4488,9 @@ export class CodexAppServerAgentSession implements AgentSession {
     this.pendingForegroundStart = pendingStart;
 
     this.dismissPendingPlanApprovals("Dismissed by a new prompt");
+    if (options?.clearPendingPermissions) {
+      this.dismissPendingAsyncQuestions(SUPERSEDED_ASYNC_QUESTION_MESSAGE);
+    }
 
     try {
       await this.connect();
@@ -4967,6 +4972,7 @@ export class CodexAppServerAgentSession implements AgentSession {
         message: "The user answered with a message instead of approving. Their message follows.",
       });
     }
+    this.dismissPendingAsyncQuestions(SUPERSEDED_ASYNC_QUESTION_MESSAGE);
   }
 
   private resolvePlanPermission(requestId: string, resolution: AgentPermissionResponse): void {
@@ -6338,7 +6344,7 @@ export class CodexAppServerAgentSession implements AgentSession {
         error: parsed.errorMessage ?? "Codex turn failed",
       });
     } else if (parsed.status === "interrupted") {
-      this.dismissInterruptedAsyncQuestions();
+      this.dismissPendingAsyncQuestions("Interrupted");
       this.emitEvent({ type: "turn_canceled", provider: CODEX_PROVIDER, reason: "interrupted" });
     } else {
       if (this.planModeEnabled && this.latestPlanResult?.text) {
@@ -6847,8 +6853,8 @@ export class CodexAppServerAgentSession implements AgentSession {
       this.emitEvent({ type: "permission_requested", provider: CODEX_PROVIDER, request });
   }
 
-  private dismissInterruptedAsyncQuestions(): void {
-    const resolution: AgentPermissionResponse = { behavior: "deny", message: "Interrupted" };
+  private dismissPendingAsyncQuestions(message: string): void {
+    const resolution: AgentPermissionResponse = { behavior: "deny", message };
     for (const request of this.asyncQuestions.pending()) {
       const prepared = this.asyncQuestions.prepareResponse(request.id, resolution);
       this.emitEvent({ type: "timeline", provider: CODEX_PROVIDER, item: prepared.complete() });

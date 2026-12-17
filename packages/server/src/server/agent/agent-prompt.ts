@@ -36,6 +36,12 @@ export interface StartAgentRunOptions {
 
 export type PromptDispatchDisposition = "out_of_band" | "steered" | "turn_started";
 
+function runOptionsFor(options: StartAgentRunOptions | undefined): AgentRunOptions | undefined {
+  return options?.clearPendingPermissions
+    ? { ...options.runOptions, clearPendingPermissions: true }
+    : options?.runOptions;
+}
+
 async function steerOrReplaceActiveRun(
   agentManager: AgentRunController,
   agentId: string,
@@ -52,10 +58,11 @@ async function steerOrReplaceActiveRun(
   if (options?.activeTurnBehavior !== "steer") {
     return null;
   }
-  const steerOptions = options.clearPendingPermissions
-    ? { ...options.runOptions, clearPendingPermissions: true }
-    : options.runOptions;
-  const result = await agentManager.steerOrReplaceActiveTurn(agentId, prompt, steerOptions);
+  const result = await agentManager.steerOrReplaceActiveTurn(
+    agentId,
+    prompt,
+    runOptionsFor(options),
+  );
   if (result.status === "steered") {
     return { disposition: "steered" };
   }
@@ -77,7 +84,7 @@ async function startOrReplaceRun(
   const replaced = Boolean(options?.replaceRunning && agentManager.hasInFlightRun(agentId));
   const iterator = replaced
     ? await agentManager.replaceAgentRun(agentId, prompt, options?.runOptions)
-    : agentManager.streamAgent(agentId, prompt, options?.runOptions);
+    : agentManager.streamAgent(agentId, prompt, runOptionsFor(options));
   return { iterator, replaced };
 }
 
