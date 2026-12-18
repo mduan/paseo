@@ -1948,6 +1948,7 @@ export function createPaseoToolCatalog(options: PaseoToolHostDependencies): Pase
         prompt,
         sessionMode,
         activeTurnBehavior,
+        clearPendingPermissions: true,
         logger: childLogger,
       });
       // Background callers observe before dispatch; blocking callers arm only if the wait runs out.

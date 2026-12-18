@@ -4316,6 +4316,21 @@ describe("send_agent_prompt MCP tool", () => {
     }
   });
 
+  it("sends agent prompts as replies that clear pending permissions", async () => {
+    const child = await createRunningChild({ callerScoped: true });
+    try {
+      let steerOptions: { clearPendingPermissions?: boolean } | undefined;
+      child.childSession.steerActiveTurn = async (_prompt, options) => {
+        steerOptions = options;
+        return { status: "accepted" };
+      };
+      await child.send({ prompt: "Use the new target" });
+      expect(steerOptions).toMatchObject({ clearPendingPermissions: true });
+    } finally {
+      await child.cleanup();
+    }
+  });
+
   it("interrupts by default for top-level callers and steers when asked", async () => {
     const child = await createRunningChild({ callerScoped: false });
     try {

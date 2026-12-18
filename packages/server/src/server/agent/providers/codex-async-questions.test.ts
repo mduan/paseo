@@ -96,7 +96,9 @@ async function setup(metadata?: Record<string, unknown>, rejectSteer = false) {
   );
   const events: AgentStreamEvent[] = [];
   session.subscribe((event) => events.push(event));
-  await session.startTurn("Help me choose a color while you inspect the project.");
+  const { turnId } = await session.startTurn(
+    "Help me choose a color while you inspect the project.",
+  );
   const started = waitForNextEvent(session, "turn_started");
   appServer.startsTurn({ threadId: "thread-1", turnId: "native-turn" });
   await started;
@@ -130,7 +132,7 @@ async function setup(metadata?: Record<string, unknown>, rejectSteer = false) {
   function allowAnswers() {
     rejectSteer = false;
   }
-  return { session, appServer, events, ask, say, finish, allowAnswers };
+  return { session, appServer, events, turnId, ask, say, finish, allowAnswers };
 }
 
 const answer = { behavior: "allow" as const, updatedInput: { answers: { "Question 1": "Green" } } };
@@ -580,6 +582,42 @@ test("Stop dismisses async questions before cancellation and keeps them dismisse
     expect(resumed.session.getPendingPermissions()).toEqual([]);
   } finally {
     await resumed.session.close();
+  }
+});
+
+const superseded = expect.objectContaining({
+  type: "permission_resolved",
+  requestId: "permission-async-question-1",
+  resolution: { behavior: "deny", message: "Superseded by your message" },
+});
+
+test("a steered human message closes open questions; other steers keep them", async () => {
+  const { session, events, turnId, ask } = await setup();
+  try {
+    await ask();
+    await session.steerActiveTurn("Subagent finished.", { expectedTurnId: turnId });
+    expect(session.getPendingPermissions()).toHaveLength(1);
+    await session.steerActiveTurn("Use the new target.", {
+      expectedTurnId: turnId,
+      clearPendingPermissions: true,
+    });
+    expect(session.getPendingPermissions()).toEqual([]);
+    expect(events).toContainEqual(superseded);
+  } finally {
+    await session.close();
+  }
+});
+
+test("a human message that starts a new turn closes open questions", async () => {
+  const { session, events, ask, finish } = await setup();
+  try {
+    await ask();
+    await finish();
+    await session.startTurn("Use the new target.", { clearPendingPermissions: true });
+    expect(session.getPendingPermissions()).toEqual([]);
+    expect(events).toContainEqual(superseded);
+  } finally {
+    await session.close();
   }
 });
 
