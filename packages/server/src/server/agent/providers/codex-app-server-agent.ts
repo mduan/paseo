@@ -182,7 +182,7 @@ const CODEX_TOOL_THREAD_ITEM_TYPES = new Set([
   "subAgentActivity",
 ]);
 const CODEX_CONTEXT_COMPACTION_TYPE = "contextCompaction";
-// Codex async questions stay open between turns; a human message answers them.
+// Codex async questions stay open between turns; a reply from a human or agent answers them.
 const SUPERSEDED_ASYNC_QUESTION_MESSAGE = "Superseded by your message";
 const CODEX_PLAN_IMPLEMENTATION_PROMPT_PREFIX =
   "The user approved the plan. Implement it now. Do not restate or revise the plan unless blocked.";

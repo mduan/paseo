@@ -207,7 +207,7 @@ export interface AgentRunOptions {
     "text" | "imageSources" | "attachments"
   >;
   /**
-   * The prompt is a human reply: deny permissions that block it and close questions that stay open
+   * The prompt is a reply from a human or another agent: deny permissions that block it and close questions that stay open
    * between turns. An accepted steer must honor this contract.
    */
   clearPendingPermissions?: boolean;
