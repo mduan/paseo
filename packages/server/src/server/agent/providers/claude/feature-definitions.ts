@@ -1,24 +1,20 @@
 import type { AgentFeature, AgentFeatureToggle } from "../../agent-sdk-types.js";
-import { claudeManifestModelSupportsFastMode } from "./model-manifest.js";
+import type { ClaudeModelCapabilities } from "./models.js";
 
 export const CLAUDE_FAST_MODE_FEATURE: Omit<AgentFeatureToggle, "value"> = {
   type: "toggle",
   id: "fast_mode",
   label: "Fast",
-  description: "Lower latency Opus responses at higher token cost",
+  description: "Lower latency responses at higher token cost",
   tooltip: "Toggle fast mode",
   icon: "zap",
 };
 
-export function claudeModelSupportsFastMode(modelId: string | null | undefined): boolean {
-  return claudeManifestModelSupportsFastMode(modelId);
-}
-
 export function buildClaudeFeatures(input: {
-  modelId: string | null | undefined;
+  capabilities: Pick<ClaudeModelCapabilities, "supportsFastMode">;
   fastModeEnabled: boolean;
 }): AgentFeature[] {
-  if (!claudeModelSupportsFastMode(input.modelId)) {
+  if (!input.capabilities.supportsFastMode) {
     return [];
   }
 

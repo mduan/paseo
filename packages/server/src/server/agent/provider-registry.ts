@@ -1,5 +1,9 @@
 import type { Logger } from "pino";
-import type { ProviderOptions, ToolPolicy } from "@getpaseo/protocol/agent-types";
+import {
+  normalizeAgentModelCatalog,
+  type ProviderOptions,
+  type ToolPolicy,
+} from "@getpaseo/protocol/agent-types";
 
 import type {
   AgentClient,
@@ -356,40 +360,65 @@ function mapModel(
   return normalizeAgentModelDefinition({ ...model, provider });
 }
 
-function resolveConfiguredModels(
+/** Turns a configured model that no catalog row describes into a full definition. */
+type ConfiguredModelResolver = (model: ProviderProfileModel) => AgentModelDefinition;
+
+function configuredModelResolver(
   provider: AgentProvider,
   client: AgentClient,
-  models: ProviderProfileModel[],
-): AgentModelDefinition[] {
-  return models.map((model) => {
+  catalogModels: readonly AgentModelDefinition[],
+): ConfiguredModelResolver {
+  return (model) => {
     const mapped = mapModel(provider, model);
-    return client.resolveConfiguredModel?.(mapped) ?? mapped;
-  });
+    const resolved = client.resolveConfiguredModel?.(mapped, catalogModels) ?? mapped;
+    return normalizeAgentModelDefinition(resolved);
+  };
+}
+
+/**
+ * The fields a configured entry changes on a model already listed: the ones the user wrote. A label
+ * equal to the ID is the placeholder "Add custom" saves, so it does not rename the model.
+ */
+function configuredOverrides(
+  provider: AgentProvider,
+  model: ProviderProfileModel,
+): Partial<AgentModelDefinition> {
+  const { label, ...overrides } = mapModel(provider, model);
+  return label === model.id ? overrides : { ...overrides, label };
 }
 
 function mergeModels(
   provider: AgentProvider,
+  client: AgentClient,
   profileModels: ProviderProfileModel[],
   additionalModels: ProviderProfileModel[],
   runtimeModels: AgentModelDefinition[],
   options?: { profileModelsAreAdditive?: boolean },
 ): AgentModelDefinition[] {
   const baseModels = runtimeModels.map((model) => mapModel(provider, model));
+  const resolveModel = configuredModelResolver(provider, client, baseModels);
   if (profileModels.length > 0 && options?.profileModelsAreAdditive !== true) {
     return mergeModelAdditions(
       provider,
-      profileModels.map((model) => mapModel(provider, model)),
+      profileModels.map(resolveModel),
       additionalModels,
+      resolveModel,
     );
   }
 
-  return mergeModelAdditions(provider, baseModels, [...profileModels, ...additionalModels]);
+  return mergeModelAdditions(
+    provider,
+    baseModels,
+    [...profileModels, ...additionalModels],
+    resolveModel,
+  );
 }
 
 function mergeModelAdditions(
   provider: AgentProvider,
   baseModels: AgentModelDefinition[],
-  modelAdditions: Array<ProviderProfileModel | AgentModelDefinition>,
+  modelAdditions: ProviderProfileModel[],
+  resolveModel: ConfiguredModelResolver,
 ): AgentModelDefinition[] {
   if (modelAdditions.length === 0) {
     return baseModels;
@@ -399,22 +428,20 @@ function mergeModelAdditions(
   let hasAdditionalDefault = false;
 
   for (const model of modelAdditions) {
-    const additionalModel = mapModel(provider, model);
-    hasAdditionalDefault ||= additionalModel.isDefault === true;
+    hasAdditionalDefault ||= model.isDefault === true;
 
     const existingIndex = mergedModels.findIndex((candidate) => candidate.id === model.id);
     if (existingIndex === -1) {
-      mergedModels.push(additionalModel);
+      mergedModels.push(resolveModel(model));
       continue;
     }
 
-    const existingModel = mergedModels[existingIndex];
-    const explicitlyEnablesCompatibilityModel =
-      existingModel?.isSelectable === false && additionalModel.isSelectable === undefined;
+    const existingModel = mergedModels[existingIndex]!;
     mergedModels[existingIndex] = {
       ...existingModel,
-      ...additionalModel,
-      ...(explicitlyEnablesCompatibilityModel ? { isSelectable: true } : {}),
+      ...configuredOverrides(provider, model),
+      // Listing a hidden compatibility entry in configuration makes it selectable.
+      ...(existingModel.isSelectable === false ? { isSelectable: true } : {}),
     };
   }
 
@@ -533,7 +560,7 @@ function wrapClientProvider(
       const catalog = await inner.fetchCatalog({ ...options, providerOptions }, context);
       return {
         ...catalog,
-        models: mergeModels(provider, profileModels, additionalModels, catalog.models, {
+        models: mergeModels(provider, inner, profileModels, additionalModels, catalog.models, {
           profileModelsAreAdditive,
         }),
         modes: catalog.modes,
@@ -605,6 +632,7 @@ function wrapClientProvider(
       ? async (handle) => await unarchiveNativeSession({ ...handle, provider: inner.provider })
       : undefined,
     getCatalogCacheKey: inner.getCatalogCacheKey?.bind(inner),
+    getCatalogBinaryFingerprint: inner.getCatalogBinaryFingerprint?.bind(inner),
     isAvailable: (signal, options) => inner.isAvailable(signal, options),
     getDiagnostic: inner.getDiagnostic?.bind(inner),
   };
@@ -616,16 +644,8 @@ function createRegistryEntry(
   resolved: ResolvedProvider,
 ): ProviderDefinition {
   const modelClient = createResolvedProviderClient(logger, provider, resolved);
-  const profileModels = resolveConfiguredModels(provider, modelClient, resolved.profileModels);
-  const additionalModels = resolveConfiguredModels(
-    provider,
-    modelClient,
-    resolved.additionalModels,
-  );
+  const { profileModels, additionalModels } = resolved;
   const hasReplacementModels = profileModels.length > 0 && !resolved.profileModelsAreAdditive;
-  const replacementModels = hasReplacementModels
-    ? profileModels.map((model) => mapModel(provider, model))
-    : [];
 
   const decorateModes = (modes: AgentMode[]): AgentMode[] =>
     modes.map((mode) => {
@@ -673,7 +693,9 @@ function createRegistryEntry(
         // Replacement models skip runtime model discovery, but additionalModels
         // must still be merged on top. If modes are dynamic, probe for modes via
         // the single catalog API; otherwise use static/empty modes with no runtime.
-        const models = mergeModelAdditions(provider, replacementModels, additionalModels);
+        const models = mergeModels(provider, catalogClient, profileModels, additionalModels, [], {
+          profileModelsAreAdditive: false,
+        });
         if (hasStaticModes) {
           const defaultModeId = await runProviderRefreshActivity(
             context,
@@ -700,9 +722,16 @@ function createRegistryEntry(
       const catalog = await catalogClient.fetchCatalog(options, context);
       return {
         ...catalog,
-        models: mergeModels(provider, profileModels, additionalModels, catalog.models, {
-          profileModelsAreAdditive: resolved.profileModelsAreAdditive,
-        }),
+        models: mergeModels(
+          provider,
+          catalogClient,
+          profileModels,
+          additionalModels,
+          catalog.models,
+          {
+            profileModelsAreAdditive: resolved.profileModelsAreAdditive,
+          },
+        ),
         modes: decorateModes(catalog.modes),
       };
     },
@@ -714,14 +743,23 @@ function createResolvedProviderClient(
   provider: AgentProvider,
   resolved: ResolvedProvider,
 ): AgentClient {
+  // What configuration declares per ID, by the same rules that build the catalog.
+  const declare: ConfiguredModelResolver = (model) => mapModel(provider, model);
+  const configuredModels = normalizeAgentModelCatalog(
+    mergeModelAdditions(
+      provider,
+      resolved.profileModels.map(declare),
+      resolved.additionalModels,
+      declare,
+    ),
+  );
   const inner = resolved.createBaseClient(logger);
-  const profileModels = resolveConfiguredModels(provider, inner, resolved.profileModels);
-  const additionalModels = resolveConfiguredModels(provider, inner, resolved.additionalModels);
+  inner.declareConfiguredModels?.(configuredModels);
   return wrapClientProvider(
     provider,
     inner,
-    profileModels,
-    additionalModels,
+    resolved.profileModels,
+    resolved.additionalModels,
     resolved.profileModelsAreAdditive,
     resolved.providerOptions,
   );
