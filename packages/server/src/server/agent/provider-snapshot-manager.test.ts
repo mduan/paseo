@@ -3773,3 +3773,77 @@ test("model overrides preserve negotiated plugin capabilities and connection shu
     manager.destroy();
   }
 });
+
+test("invalidates warm catalog when binary fingerprint changes and gates onPublished on acceptance", async () => {
+  let fingerprint = "v1";
+  let probeCount = 0;
+  let publishedModels: string[] = [];
+  let returnIncomplete = false;
+
+  const customClient: AgentClient = {
+    provider: "claude",
+    capabilities: {
+      supportsStreaming: true,
+      supportsSessionPersistence: true,
+      supportsDynamicModes: false,
+      supportsMcpServers: false,
+      supportsReasoningStream: false,
+      supportsToolInvocations: false,
+    },
+    isAvailable: async () => true,
+    getCatalogCacheKey: async () => "host",
+    getCatalogBinaryFingerprint: async () => fingerprint,
+    fetchCatalog: async () => {
+      probeCount += 1;
+      const models =
+        probeCount === 1
+          ? [{ provider: "claude", id: "claude-opus-5-5", label: "Opus 5.5" }]
+          : [{ provider: "claude", id: "claude-opus-5-6", label: "Opus 5.6" }];
+      return {
+        models,
+        modes: [],
+        ...(returnIncomplete ? { incomplete: true } : {}),
+        onPublished: () => {
+          publishedModels = models.map((m) => m.id);
+        },
+      };
+    },
+    createSession: async () => {
+      throw new Error("unused");
+    },
+    resumeSession: async () => {
+      throw new Error("unused");
+    },
+  };
+
+  const manager = new ProviderSnapshotManager({
+    logger: createTestLogger(),
+    extraClients: { claude: customClient },
+  });
+  try {
+    const first = await manager.getProvider({ provider: "claude", wait: true });
+    expect(first.models?.map((m) => m.id)).toEqual(["claude-opus-5-5"]);
+    expect(publishedModels).toEqual(["claude-opus-5-5"]);
+    expect(probeCount).toBe(1);
+
+    await manager.getProvider({ provider: "claude", wait: true });
+    expect(probeCount).toBe(1);
+
+    fingerprint = "v2";
+    returnIncomplete = true;
+    const retained = await manager.getProvider({ provider: "claude", wait: true });
+    expect(probeCount).toBe(2);
+    expect(retained.models?.map((m) => m.id)).toEqual(["claude-opus-5-5"]);
+    expect(publishedModels).toEqual(["claude-opus-5-5"]);
+
+    fingerprint = "v3";
+    returnIncomplete = false;
+    const updated = await manager.getProvider({ provider: "claude", wait: true });
+    expect(probeCount).toBe(3);
+    expect(updated.models?.map((m) => m.id)).toEqual(["claude-opus-5-6"]);
+    expect(publishedModels).toEqual(["claude-opus-5-6"]);
+  } finally {
+    await manager.shutdown();
+    manager.destroy();
+  }
+});

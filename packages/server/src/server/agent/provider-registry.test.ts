@@ -13,10 +13,13 @@ import type {
 
 const CLAUDE_CUSTOM_THINKING_FIELDS = {
   thinkingOptions: [
+    { id: "off", label: "Off" },
     { id: "low", label: "Low" },
     { id: "medium", label: "Medium" },
     { id: "high", label: "High", isDefault: true },
+    { id: "xhigh", label: "Extra High" },
     { id: "max", label: "Max" },
+    { id: "ultracode", label: "Ultra Code" },
   ],
   defaultThinkingOptionId: "high",
 } satisfies Partial<AgentModelDefinition>;
@@ -1386,7 +1389,6 @@ describe("model merging", () => {
         id: "shared-model",
         label: "Profile Label",
         description: "Runtime description",
-        ...CLAUDE_CUSTOM_THINKING_FIELDS,
         metadata: {
           source: "runtime",
         },
@@ -1621,7 +1623,6 @@ describe("model merging", () => {
         id: "claude-fable-5[1m]",
         label: "Gateway Fable 5",
         isSelectable: true,
-        defaultThinkingOptionId: "high",
       }),
     ]);
   });
